@@ -4391,6 +4391,7 @@ function mergeListings(W){
   W.listings.forEach(r=>{
     if(!r||!r.no)return;
     let p=P.find(x=>x.web&&String(x.web.no)===String(r.no));
+    if(!p&&r.src==='site')p=P.find(x=>!x.web&&normRef(x.ref).split(/\s|#|—/).includes(normRef(r.no)));
     const rent=(r.listing==='rent'&&r.perMonth)?(r.price||0):0;
     if(!p){
       if(r.onSite===false)return;
@@ -4410,6 +4411,39 @@ function syncWebListings(){
   if(WEBSTAT&&WEBSTAT.fresh&&(WEBSTAT.added||WEBSTAT.gone))
     setTimeout(()=>flash('Website sync: '+WEBSTAT.added+' new listing'+(WEBSTAT.added===1?'':'s')+' added'+
       (WEBSTAT.gone?', '+WEBSTAT.gone+' no longer on the site':'')+'.'),400);
+}
+/* ---- live sync: every room approved on rentinplk.co.za shows up here ----
+   Reads the site's public listing mirror (approved rooms only; the same data /browse shows).
+   Publishable key = the site's own public browser key; the mirror never holds phone numbers. */
+const SITE_API='https://c--fc23e6f5-8ec2-43b7-8a87-fd3e7aecdcf5-prod.lovable.cloud', SITE_KEY='sb_publishable_Fd2ZzD0nn1XxqQzpF1uLPg_qSRim4BK';
+let SITE_BUSY=false;
+async function syncFromSite(quiet){
+  if(SITE_BUSY)return; SITE_BUSY=true;
+  try{
+    const cols='id,ref_code,title,price,price_per_month,location,address,bedrooms,bathrooms,property_type,is_available,is_short_term,created_at,listing_live_at';
+    const res=await fetch(SITE_API+'/rest/v1/properties_public?select='+cols+'&order=created_at.desc',
+      {headers:{apikey:SITE_KEY,Authorization:'Bearer '+SITE_KEY}});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const rows=await res.json(); if(!Array.isArray(rows))throw new Error('bad reply');
+    const seen=new Set(), listings=[];
+    rows.forEach(r=>{
+      const no=r.ref_code||String(r.id).slice(0,8); seen.add(String(no));
+      listings.push({src:'site',no,id:r.id,title:r.title||'Room',listing:'rent',perMonth:true,
+        price:Number(r.price_per_month||r.price)||0,suburb:r.location||'',city:'Polokwane',
+        beds:r.bedrooms||'',baths:r.bathrooms||'',type:r.property_type||'',
+        onSite:r.is_available!==false&&r.is_short_term!==true,
+        firstSeen:r.listing_live_at||r.created_at||'',url:'https://www.rentinplk.co.za/property/'+r.id});
+    });
+    // rooms un-approved or deleted on the site drop out of the mirror: mark them off the website here
+    props().forEach(p=>{if(p.web&&p.web.src==='site'&&!seen.has(String(p.web.no)))listings.push(Object.assign({},p.web,{onSite:false}))});
+    const W={synced:new Date().toISOString(),live:true,listings};
+    window.RENTINPLK_LISTINGS=W;
+    const before=props().length, st=mergeListings(W); WEBSTAT=st;
+    fillPropSelect(); STALE.deals=1; if(CUR==='deals')renderDoc('deals');
+    const added=props().length-before;
+    if(added&&!quiet)flash(added+' newly approved room'+(added===1?'':'s')+' added from rentinplk.co.za.');
+  }catch(e){ if(!quiet)flash('Could not reach rentinplk.co.za ('+e.message+'). Showing the last sync.'); }
+  finally{SITE_BUSY=false}
 }
 function importListingsFile(inp){
   const f=inp.files&&inp.files[0]; if(!f)return;
@@ -4691,7 +4725,7 @@ function renderBoard(){
 
   let body='';
   if(!Pall.length&&!h.length){
-    body='<div class="empty" style="margin-top:24px"><b>No properties yet.</b><br>Run the website sync, or press <b>+ Add property</b>. Every enquiry you save appears here under its property.</div>';
+    body='<div class="empty" style="margin-top:24px"><b>No properties yet.</b><br>Rooms approved on rentinplk.co.za appear here automatically, or press <b>+ Add property</b>. Every enquiry you save appears here under its property.</div>';
   }else if(!P.length&&!loose.length){
     body='<div class="empty" style="margin-top:24px">Nothing matches '+(q?'\u201c'+esc(BF.q)+'\u201d':'these filters')+'.<br>'+
       '<button class="quiet" style="margin-top:8px" onclick="BF.q=\'\';UI.liveOnly=false;saveUI();BF.kind=\'all\';renderDoc(\'deals\')">Clear filters</button></div>';
@@ -4715,7 +4749,7 @@ function renderBoard(){
       '<input id="np_addr" placeholder="Address" style="flex:2 1 200px"><input id="np_rent" type="number" placeholder="Rent / month" style="flex:0 1 120px">'+
       '<button class="primary" onclick="addPropQuick();UI.addOpen=false;saveUI();renderDoc(\'deals\')">Add</button></div>':'')+
     '<div class="bmeta"><span>'+open+' open enquir'+(open===1?'y':'ies')+', <b style="color:var(--g)">'+hot+' serious</b></span><span>\u00b7</span>'+
-      (W&&W.synced?'<span>'+nWeb+' live on rentinplk.co.za, synced '+fmtSync(W.synced)+(due?', next '+fmtSync(due.toISOString()).replace(/ \d\d:\d\d$/,''):'')+'</span>'
+      (W&&W.synced?'<span>'+nWeb+' live on rentinplk.co.za, synced '+fmtSync(W.synced)+(W.live?' \u00b7 <a href="#" onclick="syncFromSite();return false">sync now</a>':'')+(due&&!W.live?', next '+fmtSync(due.toISOString()).replace(/ \d\d:\d\d$/,''):'')+'</span>'
         :'<span>Website listings not loaded</span>')+
       '<span>\u00b7</span><label>Import file<input type="file" accept=".js,.json" style="display:none" onchange="importListingsFile(this)"></label>'+
       '<span>\u00b7</span><button class="link" onclick="UI.photos=UI.photos===false;saveUI();renderDoc(\'deals\')">'+(UI.photos===false?'Show photos':'Hide photos')+'</button></div>'+
@@ -4881,6 +4915,8 @@ function ui4Init(){
 /* init */
 (function(){
   migrateProps();syncWebListings();fillPropSelect();
+  syncFromSite(true);setInterval(()=>syncFromSite(false),5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncFromSite(false)});
   restore();loadOV();
   {const c=LSget(CURK);CURRENT_DEAL_ID=(c&&hist().some(d=>d.id===c))?c:null;}
   if(!V('d_prop')){const p=props().find(x=>normRef(x.ref)===normRef(V('ref'))&&V('ref'));if(p)EL('d_prop').value=p.id}
