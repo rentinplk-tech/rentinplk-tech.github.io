@@ -218,11 +218,11 @@
     history.replaceState(null, '', location.pathname);
     try {
       const r = await fetch(API + '/auth/v1/user', { headers: { apikey: KEY, Authorization: 'Bearer ' + at } });
-      const u = await r.json();
-      if (!r.ok || !u.id) throw new Error('bad user');
+      const u = await r.json().catch(() => ({}));
+      if (!r.ok || !u.id) throw new Error((u.msg || u.message || u.error_description || 'no user') + ' (' + r.status + ')');
       S.sess = { tok: at, ref: rt, exp: Date.now() + (+h.get('expires_in') || 3600) * 1000, uid: u.id, email: u.email };
       jset(SK, S.sess); return '';
-    } catch (e) { return 'Google sign-in didn’t finish. Please try again.'; }
+    } catch (e) { return 'Google sign-in didn’t finish: ' + e.message + '. Please try again.'; }
   }
   async function start(){
     const gmsg = await fromRedirect();
