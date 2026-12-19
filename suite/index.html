@@ -5,8 +5,8 @@
 window.CO=(function(){const d={name:'RentinPLK (Pty) Ltd',short:'RentinPLK',reg:'2026/241813/07',addr:'Polokwane',tel:'081 416 6359',email:'rentinplk@gmail.com',web:'www.rentinplk.co.za',bank:'Capitec Business',branch:'450105',acc:'',vat:''};try{const o=JSON.parse(localStorage.getItem('rentinplk_company')||'{}');Object.keys(o).forEach(k=>{if(o[k]!=null&&String(o[k]).trim()!=='')d[k]=String(o[k]).trim()})}catch(e){}return d})();
 function coAcc(){return CO.acc||'(given on your invoice &ndash; WhatsApp '+CO.tel+')'}
 function coAccTxt(){return CO.acc||'(ask us on WhatsApp '+CO.tel+')'}
-function adminTier(r){r=+r||0;return r<=0?0:r<2000?250:r<4500?500:750}
-function adminFeeTxt(){const e=document.getElementById('rent');const r=e?+String(e.value).replace(/[^\d.]/g,''):0;const f=adminTier(r);return f?'R'+f.toFixed(2):'R250 / R500 / R750 (by rent)'}
+function adminTier(r){r=+r||0;return r<=0?0:r<2000?250:r<3500?500:r<4500?750:r<5000?1000:1500}
+function adminFeeTxt(){const e=document.getElementById('rent');const r=e?+String(e.value).replace(/[^\d.]/g,''):0;const f=adminTier(r);return f?'R'+f.toFixed(2):'R250 to R1,500 (by rent)'}
 </script>
 
 <meta name="robots" content="noindex,nofollow">
@@ -5027,7 +5027,7 @@ function ui4Init(){
    o[map[id]]=e.value.trim();try{localStorage.setItem('rentinplk_company',JSON.stringify(o))}catch(x){}
    CO[map[id]]=e.value.trim()||({bank:'Capitec Business',branch:'450105'}[map[id]]||'');try{render()}catch(x){}})});
  const r=document.getElementById('rent');
- if(r)r.addEventListener('input',()=>{try{if(fees.length===1&&/admin fee/i.test(fees[0].name)&&[250,500,750].includes(+fees[0].amt)){fees[0].amt=adminTier(N('rent'))||250;renderFees();render()}}catch(x){}});}
+ if(r)r.addEventListener('input',()=>{try{if(fees.length===1&&/admin fee/i.test(fees[0].name)&&[250,500,750,1000,1500].includes(+fees[0].amt)){fees[0].amt=adminTier(N('rent'))||250;renderFees();render()}}catch(x){}});}
 </script>
 <script>
 /* ---------------- AGENT AGREEMENT (shared by suite and agent.html) ---------------- */
@@ -5045,7 +5045,7 @@ function renderAgentDoc(rootId){
   row('Bank for payouts',or([V('ag_bank'),V('ag_acch'),V('ag_accno')?'acc '+V('ag_accno'):'',V('ag_branch')?'branch '+V('ag_branch'):''].filter(Boolean).join(' · ')))+'</table>'+
   '<h4 class="s">2. WHAT THE AGENT EARNS</h4>'+
   '<table class="ftab">'+
-  row('Place a tenant','<b>50%</b> of the RentinPLK admin fee the tenant pays (R125 / R250 / R375 on the R250 / R500 / R750 fee).')+
+  row('Place a tenant','<b>50%</b> of the RentinPLK admin fee the tenant pays (R125 to R750, on an admin fee of R250 to R1,500 set by the rent).')+
   row('Find a room','<b>50%</b> of the landlord&rsquo;s placement fee (10% of the first month&rsquo;s rent) every time that room is let in the first <b>'+ACOM.finderMonths+' months</b> after it is listed.')+
   row('Sign a management landlord','Once-off: <b>one month</b> of RentinPLK&rsquo;s management fee for each room the landlord puts under management.')+
   row('Top agent','<b>R'+ACOM.topBonus+'</b> bonus for '+ACOM.topN+' or more tenants placed in one calendar month.')+
@@ -5463,7 +5463,7 @@ function earnPanel(){
   const o=E(), M=marketRows().length;
   const inp=(k,label,attrs)=>'<label class="ein"><span>'+label+'</span><input id="ea_'+k+'" type="number" '+(attrs||'')+' value="'+esc(o[k]||'')+'" oninput="earnSet(\''+k+'\',this.value)"></label>';
   return '<div class="noprint earn"><h2 style="margin:4px 0 2px;color:#1B2338;font-size:24px">What\u2019s on the table</h2>'+
-    '<p style="color:#666;margin:0 0 10px;font-size:14px">Admin fee (R250 / R500 / R750 by rent) + the landlord\u2019s placement fee on every room let. Play with the numbers.</p>'+
+    '<p style="color:#666;margin:0 0 10px;font-size:14px">Admin fee (R250 to R1,500 by rent) + the landlord\u2019s placement fee on every room let. Play with the numbers.</p>'+
     '<div class="einputs">'+inp('ll','Landlord fee %','step="0.5" min="0"')+
      '<label class="ein"><span>Rooms in Polokwane (your guess)</span><input id="ea_stock" type="number" min="0" placeholder="'+M+'" value="'+esc(o.stock||'')+'" oninput="earnSet(\'stock\',this.value)">'+
      '<span class="echips">'+[[M,'our site'],[500],[2000],[5000]].map(([n,t])=>'<button onclick="earnStock('+n+')">'+(t||n.toLocaleString('en-ZA'))+'</button>').join('')+'</span></label>'+

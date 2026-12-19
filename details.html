@@ -3,8 +3,8 @@
 window.CO=(function(){const d={name:'RentinPLK (Pty) Ltd',short:'RentinPLK',reg:'2026/241813/07',addr:'Polokwane',tel:'081 416 6359',email:'rentinplk@gmail.com',web:'www.rentinplk.co.za',bank:'Capitec Business',branch:'450105',acc:'',vat:''};try{const o=JSON.parse(localStorage.getItem('rentinplk_company')||'{}');Object.keys(o).forEach(k=>{if(o[k]!=null&&String(o[k]).trim()!=='')d[k]=String(o[k]).trim()})}catch(e){}return d})();
 function coAcc(){return CO.acc||'(given on your invoice &ndash; WhatsApp '+CO.tel+')'}
 function coAccTxt(){return CO.acc||'(ask us on WhatsApp '+CO.tel+')'}
-function adminTier(r){r=+r||0;return r<=0?0:r<2000?250:r<4500?500:750}
-function adminFeeTxt(){const e=document.getElementById('rent');const r=e?+String(e.value).replace(/[^\d.]/g,''):0;const f=adminTier(r);return f?'R'+f.toFixed(2):'R250 / R500 / R750 (by rent)'}
+function adminTier(r){r=+r||0;return r<=0?0:r<2000?250:r<3500?500:r<4500?750:r<5000?1000:1500}
+function adminFeeTxt(){const e=document.getElementById('rent');const r=e?+String(e.value).replace(/[^\d.]/g,''):0;const f=adminTier(r);return f?'R'+f.toFixed(2):'R250 to R1,500 (by rent)'}
 </script>
 
 <meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>RentinPLK – a few details</title><style>
