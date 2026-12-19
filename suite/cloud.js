@@ -69,8 +69,8 @@
         '<div style="font-size:12px;color:#707070;margin-top:8px">No account? Agents apply at <a href="https://sign.rentinplk.co.za/agent-apply.html" style="color:#ff3856">Become an agent</a>. Forgot your password? Reset it on <a href="https://www.rentinplk.co.za" style="color:#ff3856">rentinplk.co.za</a>.</div>' +
         '</form></div>');
       $('cloudGoogle').addEventListener('click', () => {
-        const back = location.origin + location.pathname;
-        location.href = API + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
+        // Google sign-in runs on rentinplk.co.za (Lovable-managed); /suite-login hands the session back here
+        location.href = 'https://www.rentinplk.co.za/suite-login';
       });
       $('cloudForm').addEventListener('submit', async e => {
         e.preventDefault();
