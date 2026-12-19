@@ -908,12 +908,12 @@ e.g. Mokgolane Daisy Mamadidi, ID 9304040204080, 079 787 1076, Unit 8 Olive Ridg
   <div class="grp" id="g-mand">
     <div class="panel">
       <h2>Rooms &amp; service</h2>
+      <div class="f"><label>Rooms on this mandate &mdash; one row per room, any number of properties</label><div id="rooms_ed"></div>
+        <div class="row" style="margin-top:4px"><button onclick="roomsFromDeal()">+ Add this deal&rsquo;s room</button><button onclick="roomsClear()">Clear rooms</button></div></div>
+      <input type="hidden" id="m_rooms"><input type="hidden" id="m_units"><input type="hidden" id="m_township" value="Polokwane"><input type="hidden" id="m_rent">
       <div class="g2">
-        <div class="f"><label>Rooms / units to let</label><input id="m_units" placeholder="e.g. 4 rooms (Rooms 1 to 4)"></div>
-        <div class="f"><label>Area</label><input id="m_township" value="Polokwane"></div>
         <div class="f"><label>Service</label>
           <select id="m_insp" onchange="render()"><option>Placement only</option><option>Placement + management</option></select></div>
-        <div class="f"><label>Rent per room (R)</label><input id="m_rent" type="number" step="0.01" placeholder="blank = shared rent"></div>
         <div class="f"><label>Placement fee (% of 1st month)</label><input id="m_comm" type="number" step="0.5" value="10"></div>
         <div class="f"><label>Management fee (% of rent)</label><input id="m_sale" type="number" step="0.5" value="10"></div>
       </div>
@@ -1081,7 +1081,7 @@ const FIELDS=["ref","addr","rent","qdate","adminSel","adminOther",
  "d_stage","d_idcheck","d_source","d_refname","d_refcell","d_refreward","d_refamt","p_depnow","p_depdue","d_viewing","d_movein","d_tpn","d_landlord","d_notes","d_prop","d_lastreply","d_finder","d_placer","d_mgmtby","d_log","s_evid","s_netv","s_note",
  "months","mult","vatrate","due","terms","q_pro","q_probasis","q_prodate",
  "a_first","a_last","a_id","a_cell","a_email","a_addr","a_gross","a_net","a_co","a_coreg","a_codir","a_cocell","a_coemail","a_coaddr","a_sub","a_city","a_code","a_type","a_rentamt","a_bed","a_bath","a_gar","a_pets","a_cc1","a_cc2",
- "m_owner","m_ownerreg","m_cell","m_tel","m_email","m_paddr","m_units","m_township","m_insp","m_rent","m_owner_rent","m_comm","m_vat","m_inspfee","m_mandfee","m_sale","m_recon","m_muni","m_municell","m_bc","m_levy","m_bank","m_acch","m_accno","m_acctype","m_branch",
+ "m_owner","m_ownerreg","m_cell","m_tel","m_email","m_paddr","m_units","m_rooms","m_township","m_insp","m_rent","m_owner_rent","m_comm","m_vat","m_inspfee","m_mandfee","m_sale","m_recon","m_muni","m_municell","m_bc","m_levy","m_bank","m_acch","m_accno","m_acctype","m_branch",
  "l_tenant","l_tid","l_tcell","l_rep","l_dirid","l_temail","l_t2","l_start","l_end","l_dur","l_notice","l_dep","l_esc","l_renew","l_contract","l_key","l_depadmin","l_late","l_occ","l_excl","l_pay","l_sublet","l_canpct","l_canmin","l_procure","l_exitinsp","l_phys","l_postal","l_hometel","l_worktel","l_kinname","l_kincontact","l_kinrel","l_o1","l_o1id","l_o2","l_o2id","l_o3","l_o3id","l_o4","l_o4id","l_o5","l_o5id","l_o6","l_o6id","l_v1","l_v2","l_v3","l_v4","l_sales","l_smoke","l_petsok","l_petdet","l_special"];
 
 function STDF(){const r=(typeof N==='function'?N('rent'):0);return [{name:"RentinPLK admin fee (once-off)",amt:adminTier(r)||250,vat:false}]}
@@ -1257,74 +1257,157 @@ function renderAppl(){
 </script>
 <script>
 /* ---------------- LEASE MANDATE ---------------- */
-/* ---------------- SIMPLE MANDATE (rooms & small properties) ---------------- */
+/* ---------------- SIMPLE MANDATE (rooms schedule: many rooms, many properties) ---------------- */
+const rnum=x=>+String(x==null?'':x).replace(/[^\d.]/g,'')||0;
+function roomsGet(){
+  let a=[]; try{a=JSON.parse(V('m_rooms')||'[]')}catch(e){a=[]}
+  a=(Array.isArray(a)?a:[]).filter(r=>r&&(r.p||r.r||r.rent));
+  if(!a.length){
+    const p=(V('addr')||'').replace(/\n/g,', '), rr=V('m_units')||'', rent=V('m_rent')||V('rent')||'';
+    if(p||rr||rent)a=[{p:p,a:V('m_township')||'',r:rr,rent:rent,dep:''}];
+  }
+  return a;
+}
+function roomsSummary(){
+  const a=roomsGet(), ps=new Set(a.map(r=>(r.p||'').trim().toLowerCase()).filter(Boolean));
+  const rs=a.map(r=>rnum(r.rent)).filter(Boolean);
+  return{n:a.length,props:ps.size||(a.length?1:0),min:rs.length?Math.min(...rs):0,max:rs.length?Math.max(...rs):0,total:rs.reduce((s,x)=>s+x,0)};
+}
+function roomsText(){
+  const g={},order=[];
+  roomsGet().forEach(r=>{const k=(r.p||'Address not given')+(r.a?' ('+r.a+')':'');if(!g[k]){g[k]=[];order.push(k)}
+    g[k].push((r.r||'Room')+' R'+rnum(r.rent)+(rnum(r.dep)?' (deposit R'+rnum(r.dep)+')':''))});
+  return order.map(k=>k+': '+g[k].join(', ')).join('; ');
+}
+function roomsLine(){
+  const s=roomsSummary(); if(!s.n)return '';
+  return s.n+' room'+(s.n>1?'s':'')+(s.props>1?' at '+s.props+' properties':'');
+}
+function rentRange(){const s=roomsSummary();return !s.max?'':(s.min===s.max?money(s.min):money(s.min)+' – '+money(s.max))}
+
+/* ---- the editor (used by the online form and by the suite side panel) ---- */
+let RED=null;
+function roomsEdData(){if(!RED){RED=roomsGet().map(r=>Object.assign({p:'',a:'',r:'',rent:'',dep:''},r));if(!RED.length)RED=[{p:'',a:'',r:'Room 1',rent:'',dep:''}]}return RED}
+function roomsEdSave(redraw){
+  const clean=RED.filter(r=>r.p||r.r||r.rent||r.dep);
+  (window.roomsSetHook||function(v){const e=document.getElementById('m_rooms');if(e)e.value=v})(JSON.stringify(clean));
+  if(redraw)roomsEdDraw();
+}
+function roomsEdSet(i,k,v){roomsEdData()[i][k]=v;roomsEdSave(false)}
+function roomsEdAdd(same){
+  const d=roomsEdData(), last=d[d.length-1]||{};
+  const nAt=p=>d.filter(r=>(r.p||'')===(p||'')).length;
+  d.push(same?{p:last.p||'',a:last.a||'',r:'Room '+(nAt(last.p)+1),rent:last.rent||'',dep:last.dep||''}:{p:'',a:'',r:'Room 1',rent:'',dep:''});
+  roomsEdSave(true);
+  setTimeout(()=>{const els=document.querySelectorAll('.rmrow');const el=els[els.length-1];if(el){el.scrollIntoView({block:'center',behavior:'smooth'});const f=el.querySelector(same?'input[data-k="r"]':'input[data-k="p"]');if(f)f.focus()}},30);
+}
+function roomsEdDel(i){const d=roomsEdData();d.splice(i,1);if(!d.length)d.push({p:'',a:'',r:'Room 1',rent:'',dep:''});roomsEdSave(true)}
+function roomsEdInner(){
+  const d=roomsEdData(), e=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const inp=(i,k,ph,mode)=>'<input data-k="'+k+'" value="'+e(d[i][k])+'" placeholder="'+ph+'"'+(mode?' inputmode="'+mode+'"':'')+' oninput="roomsEdSet('+i+',\''+k+'\',this.value)">';
+  let prev=null;
+  const rows=d.map((r,i)=>{
+    const newProp=i===0||(r.p||'')!==(prev||''); prev=r.p;
+    return (newProp&&i>0?'<div class="rmsep"></div>':'')+
+    '<div class="rmrow">'+
+      '<div class="rmhd"><b>Room '+(i+1)+'</b>'+(d.length>1?'<button type="button" class="rmx" onclick="roomsEdDel('+i+')" aria-label="Remove room '+(i+1)+'">Remove</button>':'')+'</div>'+
+      '<label>Property address</label>'+inp(i,'p','e.g. 9 Exodus Street, Ivydale')+
+      '<div class="rm2"><div><label>Area</label>'+inp(i,'a','e.g. Ivydale')+'</div><div><label>Room name</label>'+inp(i,'r','e.g. Room 1')+'</div></div>'+
+      '<div class="rm2"><div><label>Rent per month (R)</label>'+inp(i,'rent','e.g. 1800','decimal')+'</div><div><label>Deposit (R) <span class="opt">optional</span></label>'+inp(i,'dep','e.g. 1800','decimal')+'</div></div>'+
+    '</div>';
+  }).join('');
+  return rows+'<div class="rmbtns"><button type="button" onclick="roomsEdAdd(true)">+ Another room at this property</button><button type="button" onclick="roomsEdAdd(false)">+ A room at another property</button></div>';
+}
+function roomsEdDraw(){const h=document.getElementById('rooms_ed');if(h)h.innerHTML=roomsEdInner()}
+function roomsEdReset(){RED=null;roomsEdDraw()}
+const ROOMS_CSS='<style>.rmrow{border:1px solid #dfe3d0;border-radius:12px;padding:10px 12px 4px;margin:0 0 10px;background:#fbfaf6}'+
+ '.rmrow label{display:block;font-size:12.5px;color:#555;margin:6px 0 3px}.rmrow input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 10px;border:1px solid #cfd3bf;border-radius:9px;background:#fff}'+
+ '.rm2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.rmhd{display:flex;justify-content:space-between;align-items:center}.rmhd b{color:#1B2338}'+
+ '.rmx{border:0;background:none;color:#b4541c;font:inherit;font-size:13px;padding:6px;cursor:pointer}.rmsep{height:6px}'+
+ '.rmbtns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}.rmbtns button{flex:1 1 200px;min-height:44px;border:1px dashed #697A40;background:#fff;color:#1B2338;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}'+
+ '.rmrow .opt{color:#999;font-size:11px}</style>';
+
 function mandCalc(){
-  const R2=x=>Math.round(x*100)/100;
-  const tenant=N('m_rent')||N('rent'), cr=N('m_comm')/100, mr=N('m_sale')/100;
+  const R2=x=>Math.round(x*100)/100, s=roomsSummary();
+  const tenant=s.min||rnum(V('m_rent'))||rnum(V('rent')), cr=rnum(V('m_comm')||10)/100, mr=rnum(V('m_sale')||10)/100;
   const place=R2(tenant*cr), mgmt=/manage/i.test(V('m_insp'))?R2(tenant*mr):0;
   return{tenant:R2(tenant),c:place,v:0,cv:place,place,mgmt,owner:R2(tenant-mgmt),init:R2(tenant-place-mgmt),insp:0,mand:0};
 }
 function isMgmt(){return /manage/i.test(V('m_insp'))}
 function renderMand(){
-  const m=mandCalc(), T=2, mg=isMgmt();
+  if(window.roomsEdRefresh)roomsEdRefresh();
+  const mg=isMgmt(), rooms=roomsGet(), s=roomsSummary();
+  const pc=V('m_comm')||'10', mp=V('m_sale')||'10', pcn=rnum(pc)/100, mpn=rnum(mp)/100;
   const box=on=>'<span style="display:inline-block;width:3.6mm;height:3.6mm;border:1pt solid #000;vertical-align:-0.5mm;margin-right:2mm;text-align:center;line-height:3.4mm;font-weight:700;font-size:9pt">'+(on?'&#10003;':'')+'</span>';
   const row=(k,v)=>'<tr><td class="k">'+k+'</td><td>'+v+'</td></tr>';
-  const pc=V('m_comm')||'10', mp=V('m_sale')||'10';
-  const p1='<div class="sheet">'+
+  const th='style="font-weight:700;background:#f1efe8;font-size:8.5pt"';
+  const head='<tr><td '+th+'>#</td><td '+th+'>Property address</td><td '+th+'>Area</td><td '+th+'>Room</td><td '+th+' align="right">Rent / month</td><td '+th+' align="right">Deposit</td><td '+th+' align="right">Placement fee</td></tr>';
+  const line=(r,i)=>'<tr><td>'+(i+1)+'</td><td>'+or(r.p)+'</td><td>'+or(r.a)+'</td><td>'+or(r.r)+'</td><td align="right">'+(rnum(r.rent)?money(rnum(r.rent)):'&nbsp;')+'</td><td align="right">'+(rnum(r.dep)?money(rnum(r.dep)):'&nbsp;')+'</td><td align="right">'+(rnum(r.rent)?money(rnum(r.rent)*pcn):'&nbsp;')+'</td></tr>';
+  const blank=n=>Array.from({length:n},(_,i)=>'<tr><td>'+(i+1)+'</td><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>').join('');
+  const tot=s.n>1?'<tr><td colspan="4" style="font-weight:700">'+s.n+' rooms'+(s.props>1?' at '+s.props+' properties':'')+'</td><td align="right" style="font-weight:700">'+money(s.total)+'</td><td></td><td align="right" style="font-weight:700">'+money(s.total*pcn)+'</td></tr>':'';
+  const tbl=rs=>'<table class="ftab" style="font-size:8.5pt">'+head+rs+'</table>';
+  const FIRST=10, MORE=30;
+  const first=rooms.slice(0,FIRST), rest=rooms.slice(FIRST), chunks=[];
+  for(let i=0;i<rest.length;i+=MORE)chunks.push(rest.slice(i,i+MORE));
+  const T=3+chunks.length;
+  let pg=0; const P=(html,more)=>{pg++;return '<div class="sheet'+(pg===1?'':' cont')+'">'+html+pfoot(pg,T,more)+'</div>'};
+
+  let out=P(
   '<div style="height:10mm"></div>'+
   '<h3 class="dt">ROOM LETTING &amp; MANAGEMENT MANDATE</h3>'+
-  '<p class="cl">This short agreement lets RentinPLK (Pty) Ltd (Reg. '+CO.reg+') find tenants for the owner'+(mg?' and look after the rooms once they are let':'')+'.</p>'+
+  '<p class="cl">This short agreement lets RentinPLK (Pty) Ltd (Reg. '+CO.reg+') find tenants for the owner&rsquo;s rooms listed below'+(mg?' and look after them once they are let':'')+'.</p>'+
   '<h4 class="s">1. THE OWNER</h4>'+
   '<table class="ftab">'+row('Owner name',or(V('m_owner')))+row('ID / registration number',or(V('m_ownerreg')))+
   row('Cell number',or(V('m_cell')))+row('Email',or(V('m_email')))+row('Home address',or(V('m_paddr').replace(/\n/g,', ')))+'</table>'+
-  '<h4 class="s">2. THE PROPERTY</h4>'+
-  '<table class="ftab">'+row('Street address',or(V('addr').replace(/\n/g,', ')||V('ref')))+row('Area',or(V('m_township')))+
-  row('Rooms / units to let',or(V('m_units')))+row('Rent per room / unit per month',m.tenant?money(m.tenant):'&nbsp;')+'</table>'+
+  '<h4 class="s">2. THE ROOMS'+(s.n?' ('+roomsLine()+')':'')+'</h4>'+
+  tbl(rooms.length?first.map(line).join('')+(chunks.length?'':tot):blank(4))+
+  (chunks.length?'<p class="cl" style="font-size:8.5pt">The schedule continues on the next page'+(chunks.length>1?'s':'')+'.</p>':'')+
+  '<p class="cl" style="font-size:8.5pt">The placement fee is '+esc(pc)+'% of each room&rsquo;s first month&rsquo;s rent. Rooms can be added or changed later by WhatsApp from the owner.</p>'+
   '<h4 class="s">3. WHAT THE OWNER CHOOSES</h4>'+
-  '<p class="cl i">'+box(!mg)+'<b>Placement only</b> &ndash; RentinPLK finds and screens the tenant; the owner collects the rent.</p>'+
-  '<p class="cl i">'+box(mg)+'<b>Placement + management</b> &ndash; RentinPLK also collects the rent and looks after the tenants.</p>'+
+  '<p class="cl i">'+box(!mg)+'<b>Placement only</b> &ndash; RentinPLK finds and screens the tenants; the owner collects the rent.</p>'+
+  '<p class="cl i">'+box(mg)+'<b>Placement + management</b> &ndash; RentinPLK also collects the rent and looks after the tenants.</p>',1);
+
+  chunks.forEach((c,ci)=>{
+    out+=P('<h4 class="s">2. THE ROOMS (CONTINUED)</h4>'+tbl(c.map((r,i)=>line(r,FIRST+ci*MORE+i)).join('')+(ci===chunks.length-1?tot:'')),1);
+  });
+
+  out+=P(
   '<h4 class="s">4. WHAT RENTINPLK DOES</h4>'+
   '<p class="cl i">4.1 Advertises the rooms free of charge (rentinplk.co.za, WhatsApp and Facebook groups).</p>'+
   '<p class="cl i">4.2 Screens tenants: ID, cell number, next of kin, and proof they can pay (payslip, bank statement, NSFAS, bursary or sponsor letter).</p>'+
-  '<p class="cl i">4.3 Arranges viewings, signs the tenant on RentinPLK&rsquo;s room rental agreement and does the move-in check with the tenant.</p>'+
+  '<p class="cl i">4.3 Arranges viewings, signs each tenant on RentinPLK&rsquo;s room rental agreement and does the move-in check with the tenant.</p>'+
   (mg?
-  '<p class="cl i">4.4 Collects the rent each month and pays it to the owner within 5 working days of receiving it, less the management fee, with a short statement on WhatsApp or email.</p>'+
+  '<p class="cl i">4.4 Collects the rent each month and pays it to the owner within 5 working days of receiving it, less the management fee, with a short statement per property on WhatsApp or email.</p>'+
   '<p class="cl i">4.5 Follows up late payers, handles complaints and notices, and does the move-out check and deposit refund.</p>'+
   '<p class="cl i">4.6 Arranges small repairs up to <b>R500</b> per job from the rent; anything bigger needs the owner&rsquo;s OK first.</p>'
-  :'<p class="cl i">4.4 Hands the owner the tenant&rsquo;s signed agreement and documents. From then the owner collects rent and deals with the tenant directly.</p>')+
-  pfoot(1,T,1)+'</div>';
-
-  const p2='<div class="sheet cont">'+
+  :'<p class="cl i">4.4 Hands the owner each tenant&rsquo;s signed agreement and documents. From then the owner collects rent and deals with the tenant directly.</p>')+
   '<h4 class="s">5. FEES</h4>'+
   '<table class="ftab">'+
-  row('Placement fee','<b>'+esc(pc)+'%</b> of the first month&rsquo;s rent for each tenant placed'+(m.place?' ('+money(m.place)+' per room)':'')+', once-off. Taken from the first month&rsquo;s rent or invoiced.')+
-  row('Management fee',mg?'<b>'+esc(mp)+'%</b> of the rent collected each month'+(m.mgmt?' ('+money(m.mgmt)+' per room)':'')+', taken before the rent is paid over.':'Not applicable')+
-  row('No tenant, no fee','The owner pays nothing if RentinPLK does not place a tenant.')+'</table>'+
+  row('Placement fee','<b>'+esc(pc)+'%</b> of the first month&rsquo;s rent of each room let (see the schedule in clause 2), once-off per tenant placed. Taken from that first month&rsquo;s rent or invoiced.')+
+  row('Management fee',mg?'<b>'+esc(mp)+'%</b> of the rent collected for each managed room every month'+(s.total?' (about '+money(s.total*mpn)+' a month if every room is let)':'')+', taken before the rent is paid over.':'Not applicable')+
+  row('No tenant, no fee','The owner pays nothing for a room RentinPLK does not let.')+'</table>'+
   '<p class="cl" style="font-size:8.5pt">Tenants pay RentinPLK&rsquo;s admin fee themselves. It is never charged to the owner.</p>'+
   '<h4 class="s">6. WHAT THE OWNER DOES</h4>'+
   '<p class="cl i">6.1 Keeps the rooms safe, clean and as advertised, with working water, electricity, toilets and locks.</p>'+
-  '<p class="cl i">6.2 Tells RentinPLK within 24 hours if a room is taken some other way, so it is not advertised by mistake.</p>'+
-  '<p class="cl i">6.3 Does not charge a tenant placed by RentinPLK more than the agreed rent, and does not lock out or remove a tenant without a court order.</p>'+
+  '<p class="cl i">6.2 Tells RentinPLK within 24 hours if a room is taken some other way, or its rent changes, so it is not advertised wrongly.</p>'+
+  '<p class="cl i">6.3 Does not charge a tenant placed by RentinPLK more than the agreed rent, and does not lock out or remove a tenant without a court order.</p>',1);
+
+  out+=P(
   '<h4 class="s">7. HOW LONG IT RUNS</h4>'+
-  '<p class="cl i">7.1 Starts when both sign. Either side can end it with one calendar month&rsquo;s written notice (WhatsApp is fine).</p>'+
+  '<p class="cl i">7.1 Starts when both sign. Either side can end it, for all rooms or only some, with one calendar month&rsquo;s written notice (WhatsApp is fine).</p>'+
   '<p class="cl i">7.2 Placement fees already earned stay payable. If the owner lets a room to a tenant RentinPLK introduced within 3 months after this ends, the placement fee is still due.</p>'+
   (mg?'<p class="cl i">7.3 When management ends, RentinPLK hands over the leases, deposits held and a final statement within 14 days.</p>':'')+
   '<h4 class="s">8. OWNER&rsquo;S BANK ACCOUNT'+(mg?' (FOR RENT PAYOUTS)':'')+'</h4>'+
   '<table class="ftab">'+row('Bank',or(V('m_bank')))+row('Account holder',or(V('m_acch')))+row('Account number',or(V('m_accno')))+row('Branch code',or(V('m_branch')))+'</table>'+
   '<h4 class="s">9. PRIVACY</h4>'+
-  '<p class="cl i">RentinPLK uses the owner&rsquo;s and tenants&rsquo; details only to let and manage the property, and keeps them safe as the POPI Act requires.</p>'+
+  '<p class="cl i">RentinPLK uses the owner&rsquo;s and tenants&rsquo; details only to let and manage the rooms, and keeps them safe as the POPI Act requires.</p>'+
   '<div class="sig" style="margin-top:9mm">Signed at <span class="ln" style="width:45mm"></span> on the <span class="ln" style="width:14mm"></span> day of <span class="ln" style="width:42mm"></span> 20<span class="ln" style="width:12mm"></span><br><br>'+
   'OWNER SIGNATURE <span class="ln" style="width:70mm"></span><br><br>'+
-  'FOR RENTINPLK (PTY) LTD <span class="ln" style="width:62mm"></span>&nbsp; Name: <span class="ln" style="width:40mm"></span></div>'+
-  pfoot(2,T,0)+'</div>';
+  'FOR RENTINPLK (PTY) LTD <span class="ln" style="width:62mm"></span>&nbsp; Name: <span class="ln" style="width:40mm"></span></div>',0);
 
-  EL('d-mand').innerHTML=p1+p2;
+  EL('d-mand').innerHTML=out;
 }
 
-
-</script>
-<script>
-/* ---------------- LEASE AGREEMENT (2026 template, 18 pages) ---------------- */
 /* ---------------- SIMPLE ROOM RENTAL AGREEMENT ---------------- */
 function renderLease(){
   const T=3, rent=N('rent'), mg=isMgmt();
@@ -3316,7 +3399,7 @@ const FORMS_BASE_DEFAULT=/^https?:/.test(location.protocol)?new URL('../',locati
 function formsBase(){let b='';try{b=localStorage.getItem('rplk_forms_base')||''}catch(e){}b=(b||FORMS_BASE_DEFAULT).trim();return /\/$/.test(b)?b:b+'/'}
 function setFormsBase(v){try{localStorage.setItem('rplk_forms_base',String(v||'').trim())}catch(e){}toast('Online forms address saved.');STALE.deals=1;render()}
 const LINKF={
-  mandate:['ref','m_units','m_township','addr','m_rent','rent','m_comm','m_sale','m_insp',
+  mandate:['ref','m_rooms','m_units','m_township','addr','m_rent','rent','m_comm','m_sale','m_insp',
     'm_owner','m_ownerreg','m_paddr','m_email','m_cell','m_bank','m_acch','m_accno','m_branch'],
   lease:['ref','addr','rent','mult','l_start','l_end','l_notice','l_dep','l_excl','l_late','l_occ','l_special','m_owner','m_ownerreg','m_cell',
     'm_insp','m_bank','m_acch','m_accno','m_branch','l_tenant','l_tcell','l_temail','l_t2','l_phys']};
@@ -3353,7 +3436,7 @@ function formSigned(kind,who,when){
 
 
 /* ---- "just the missing details": a short form that asks only what this deal is still missing ---- */
-const FORMQ={"mandate": {"docname": "Mandate", "waHeader": "RENTINPLK LEASE MANDATE", "fields": [{"id": "m_owner", "label": "Full name and surname (as on your ID)", "req": 1, "wa": "Owner"}, {"id": "m_ownerreg", "label": "ID number (or company / trust number)", "req": 1, "idcheck": 1, "wa": "ID / reg no"}, {"id": "m_cell", "label": "Cell number", "type": "tel", "req": 1, "half": 1, "wa": "Cell"}, {"id": "m_email", "label": "Email address", "type": "email", "half": 1, "wa": "Email"}, {"id": "m_paddr", "label": "Your home address", "type": "textarea", "wa": "Address"}, {"id": "addr", "label": "Street address of the rooms", "type": "textarea", "req": 1, "wa": "Street address"}, {"id": "m_township", "label": "Area", "req": 1, "ph": "e.g. Ivy Park", "wa": "Area"}, {"id": "m_units", "label": "Rooms / units to let", "req": 1, "ph": "e.g. 4 rooms (Rooms 1 to 4)", "wa": "Rooms"}, {"id": "m_rent", "label": "Rent per room per month (R)", "type": "money", "req": 1, "wa": "Rent per room"}, {"id": "m_insp", "label": "What should RentinPLK do?", "type": "seg", "opts": ["Placement only", "Placement + management"], "req": 1, "wa": "Service"}, {"id": "m_bank", "label": "Bank", "type": "select", "opts": ["ABSA", "Capitec", "FNB", "Nedbank", "Standard Bank", "African Bank", "Discovery Bank", "TymeBank", "Other"], "wa": "Bank"}, {"id": "m_acch", "label": "Account holder", "wa": "Account holder"}, {"id": "m_accno", "label": "Account number", "ph": "digits only", "wa": "Account number"}, {"id": "m_branch", "label": "Branch code", "ph": "e.g. 470010", "wa": "Branch"}]}, "lease": {"docname": "Room Rental Agreement", "waHeader": "RENTINPLK LEASE AGREEMENT", "fields": [{"id": "l_tenant", "label": "Full name and surname (as on your ID)", "req": 1, "wa": "Tenant"}, {"id": "l_tid", "label": "ID or passport number", "req": 1, "idcheck": 1, "wa": "ID / passport"}, {"id": "l_tcell", "label": "Cell number", "type": "tel", "req": 1, "half": 1, "wa": "Cell"}, {"id": "l_temail", "label": "Email address", "type": "email", "half": 1, "wa": "Email"}, {"id": "l_phys", "label": "Home address (where you come from)", "type": "textarea", "req": 1, "wa": "Physical address"}, {"id": "l_kinname", "label": "Next of kin: name and surname", "req": 1, "wa": "Next of kin"}, {"id": "l_kincontact", "label": "Next of kin: cell number", "type": "tel", "req": 1, "half": 1, "wa": "Kin contact"}, {"id": "l_kinrel", "label": "Relationship", "req": 1, "half": 1, "ph": "e.g. Mother", "wa": "Kin relationship"}, {"id": "l_smoke", "label": "Do you smoke?", "type": "seg", "opts": ["YES", "NO"], "req": 1, "wa": "Smoking"}, {"id": "l_petsok", "label": "Will you keep a pet?", "type": "seg", "opts": ["YES", "NO"], "req": 1, "wa": "Pets"}, {"id": "l_petdet", "label": "If yes: what pet?", "ph": "e.g. 1 cat", "wa": "Pet details"}]}};
+const FORMQ={"mandate": {"docname": "Mandate", "waHeader": "RENTINPLK LEASE MANDATE", "fields": [{"id": "m_owner", "label": "Full name and surname (as on your ID)", "req": 1, "wa": "Owner"}, {"id": "m_ownerreg", "label": "ID number (or company / trust number)", "req": 1, "idcheck": 1, "wa": "ID / reg no"}, {"id": "m_cell", "label": "Cell number", "type": "tel", "req": 1, "half": 1, "wa": "Cell"}, {"id": "m_email", "label": "Email address", "type": "email", "half": 1, "wa": "Email"}, {"id": "m_paddr", "label": "Your home address", "type": "textarea", "wa": "Address"}, {"id": "m_insp", "label": "What should RentinPLK do?", "type": "seg", "opts": ["Placement only", "Placement + management"], "req": 1, "wa": "Service"}, {"id": "m_bank", "label": "Bank", "type": "select", "opts": ["ABSA", "Capitec", "FNB", "Nedbank", "Standard Bank", "African Bank", "Discovery Bank", "TymeBank", "Other"], "wa": "Bank"}, {"id": "m_acch", "label": "Account holder", "wa": "Account holder"}, {"id": "m_accno", "label": "Account number", "ph": "digits only", "wa": "Account number"}, {"id": "m_branch", "label": "Branch code", "ph": "e.g. 470010", "wa": "Branch"}]}, "lease": {"docname": "Room Rental Agreement", "waHeader": "RENTINPLK LEASE AGREEMENT", "fields": [{"id": "l_tenant", "label": "Full name and surname (as on your ID)", "req": 1, "wa": "Tenant"}, {"id": "l_tid", "label": "ID or passport number", "req": 1, "idcheck": 1, "wa": "ID / passport"}, {"id": "l_tcell", "label": "Cell number", "type": "tel", "req": 1, "half": 1, "wa": "Cell"}, {"id": "l_temail", "label": "Email address", "type": "email", "half": 1, "wa": "Email"}, {"id": "l_phys", "label": "Home address (where you come from)", "type": "textarea", "req": 1, "wa": "Physical address"}, {"id": "l_kinname", "label": "Next of kin: name and surname", "req": 1, "wa": "Next of kin"}, {"id": "l_kincontact", "label": "Next of kin: cell number", "type": "tel", "req": 1, "half": 1, "wa": "Kin contact"}, {"id": "l_kinrel", "label": "Relationship", "req": 1, "half": 1, "ph": "e.g. Mother", "wa": "Kin relationship"}, {"id": "l_smoke", "label": "Do you smoke?", "type": "seg", "opts": ["YES", "NO"], "req": 1, "wa": "Smoking"}, {"id": "l_petsok", "label": "Will you keep a pet?", "type": "seg", "opts": ["YES", "NO"], "req": 1, "wa": "Pets"}, {"id": "l_petdet", "label": "If yes: what pet?", "ph": "e.g. 1 cat", "wa": "Pet details"}]}};
 const EFFV={l_tenant:()=>V('l_tenant')||(V('a_first')+' '+V('a_last')).trim(),l_tid:()=>V('l_tid')||V('a_id'),l_tcell:()=>V('l_tcell')||V('a_cell'),
   l_temail:()=>V('l_temail')||V('a_email'),l_phys:()=>V('l_phys')||V('a_addr'),m_rent:()=>V('m_rent')||V('m_owner_rent')||V('rent'),m_units:()=>V('m_units')||V('ref')};
 const ALSOASK={mandate:[],lease:[]};
@@ -5012,6 +5095,15 @@ try{fillAgentList();pickAgent('')}catch(e){}
 }
 
 ['ag_name','ag_id','ag_cell','ag_email','ag_area','ag_bank','ag_acch','ag_accno','ag_branch','ag_signed'].forEach(id=>{const e=EL(id);if(e)e.addEventListener('input',()=>{if(CUR==='agents'){try{renderAgentDoc('d-agentdoc')}catch(x){}}})});
+</script>
+<script>
+document.head.insertAdjacentHTML('beforeend',ROOMS_CSS);
+window.roomsSetHook=v=>{EL('m_rooms').value=v;STALE.mand=1;try{render()}catch(e){}};
+window.roomsEdRefresh=function(){const h=EL('rooms_ed');if(!h||h.contains(document.activeElement))return;RED=null;roomsEdDraw()};
+window.roomsFromDeal=function(){const d=roomsEdData().filter(r=>r.p||r.rent);
+  d.push({p:(V('addr')||V('ref')).replace(/\n/g,', '),a:'',r:V('ref')||'Room '+(d.length+1),rent:V('rent')||'',dep:V('l_dep')||''});RED=d;roomsEdSave(true)};
+window.roomsClear=function(){RED=[{p:'',a:'',r:'Room 1',rent:'',dep:''}];roomsEdSave(true)};
+try{roomsEdDraw()}catch(e){}
 </script>
 </body>
 </html>
