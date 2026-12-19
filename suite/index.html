@@ -911,17 +911,28 @@ e.g. Mokgolane Daisy Mamadidi, ID 9304040204080, 079 787 1076, Unit 8 Olive Ridg
         <div class="f"><label>Account holder</label><input id="ag_acch"></div>
         <div class="f"><label>Account number</label><input id="ag_accno"></div>
         <div class="f"><label>Branch code</label><input id="ag_branch"></div>
-        <div class="f"><label>Status</label><select id="ag_status"><option>Active</option><option>Paused</option><option>Ended</option></select></div>
+        <div class="f"><label>Status</label><select id="ag_status"><option>Applicant</option><option>Approved</option><option>Active</option><option>Paused</option><option>Ended</option><option>Not approved</option></select></div>
         <div class="f"><label>Agreement signed</label><input id="ag_signed" placeholder="date"></div>
       </div>
+      <div style="background:#f5f3ee;border:1px solid #dfe3d0;border-radius:10px;padding:10px 12px;margin:8px 0">
+        <div style="font-size:12px;font-weight:600;color:#697A40;margin-bottom:6px">Verification &mdash; all five before approving</div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ag_v_id"> ID is real, 18+, name matches</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ag_v_selfie"> Selfie with ID matches the person</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ag_v_addr"> Proof of address checked</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ag_v_ref"> Reference called and vouches for them</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ag_v_int"> Met or video-called them (no-cash rule explained)</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ag_v_pcc"> Police clearance seen (optional)</label>
+      </div>
+      <div class="f"><label>Notes (references, why they joined, interview)</label><textarea id="ag_note" style="min-height:60px"></textarea></div>
       <div class="row">
         <button class="primary" onclick="saveAgent()">Save agent</button>
+        <button onclick="approveAgent()">Approve + copy agreement invite</button>
         <button onclick="copyAgentInvite()">Copy WhatsApp invite + signing link</button>
       </div>
     </div>
     <div class="panel">
-      <h2>Agent signed online?</h2>
-      <div class="f"><label>Paste their WhatsApp message</label><textarea id="ag_paste" style="min-height:70px" placeholder="Starts with RENTINPLK AGENT AGREEMENT"></textarea></div>
+      <h2>Agent applied or signed online?</h2>
+      <div class="f"><label>Paste their WhatsApp message</label><textarea id="ag_paste" style="min-height:70px" placeholder="Starts with RENTINPLK AGENT APPLICATION or RENTINPLK AGENT AGREEMENT"></textarea></div>
       <div class="row"><button onclick="importAgentText()">Fill in and save agent</button></div>
       <p class="hint">Their signed PDF comes with the message. Keep it with their ID copy.</p>
     </div>
@@ -5072,7 +5083,7 @@ function renderAgentDoc(rootId){
 const AGK='rentinplk_agents', PAIDK='rentinplk_agentpaid';
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'')||d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const AGF={ag_name:'name',ag_id:'idno',ag_cell:'cell',ag_email:'email',ag_area:'area',ag_bank:'bank',ag_acch:'acch',ag_accno:'accno',ag_branch:'branch',ag_status:'status',ag_signed:'signed'};
+const AGF={ag_name:'name',ag_id:'idno',ag_cell:'cell',ag_email:'email',ag_area:'area',ag_bank:'bank',ag_acch:'acch',ag_accno:'accno',ag_branch:'branch',ag_status:'status',ag_signed:'signed',ag_note:'note',ag_v_id:'v_id',ag_v_selfie:'v_selfie',ag_v_addr:'v_addr',ag_v_ref:'v_ref',ag_v_int:'v_int',ag_v_pcc:'v_pcc'};
 const R2=x=>Math.round(x*100)/100;
 const nm=s=>String(s||'').trim().toLowerCase();
 window.agents=()=>ld(AGK,[]);
@@ -5084,14 +5095,14 @@ function fillAgentList(){
 }
 window.pickAgent=function(id){
   AGCUR=id||''; const a=agents().find(x=>x.id===AGCUR)||{};
-  Object.keys(AGF).forEach(k=>{const e=EL(k);if(e)e.value=a[AGF[k]]||(k==='ag_status'?'Active':'')});
+  Object.keys(AGF).forEach(k=>{const e=EL(k);if(!e)return;if(e.type==='checkbox')e.checked=!!a[AGF[k]];else e.value=a[AGF[k]]||(k==='ag_status'?'Applicant':'')});
   STALE.agents=1; if(CUR==='agents')render();
 };
 window.saveAgent=function(){
   const L=agents(); if(!V('ag_name')){flash('Add the agent\u2019s name first.');return}
   let a=L.find(x=>x.id===AGCUR);
   if(!a){a={id:'a'+Date.now(),joined:new Date().toISOString().slice(0,10)};L.push(a);AGCUR=a.id}
-  Object.keys(AGF).forEach(k=>a[AGF[k]]=V(k));
+  Object.keys(AGF).forEach(k=>{const e=EL(k);a[AGF[k]]=e&&e.type==='checkbox'?e.checked:V(k)});
   sv(AGK,L); fillAgentList(); STALE.agents=1; render(); flash('Agent saved: '+a.name+'.');
 };
 window.agentLink=function(){
@@ -5109,7 +5120,25 @@ window.copyAgentInvite=function(){
   copyOut('Hi'+(n?' '+n:'')+', welcome to the RentinPLK agent team! \ud83c\udfe0\n\nPlease read and sign your agent agreement here (about 3 minutes):\n'+agentLink()+
     '\n\nYou earn half the admin fee on every tenant you place, and half the landlord fee on every room you find. Paid every Friday.\n\nRentinPLK \u00b7 '+CO.tel,'Invite with signing link copied \u2014 paste it into WhatsApp.');
 };
+const VETS=[['ag_v_id','ID checked'],['ag_v_selfie','selfie matches'],['ag_v_addr','proof of address'],['ag_v_ref','reference called'],['ag_v_int','met or video-called']];
+window.approveAgent=function(){
+  const miss=VETS.filter(([id])=>!EL(id).checked).map(x=>x[1]);
+  if(miss.length){flash('Before approving, still to do: '+miss.join(', ')+'.');return}
+  EL('ag_status').value='Approved'; saveAgent(); copyAgentInvite();
+};
+const GAWA={'Name':'ag_name','ID number':'ag_id','Cell':'ag_cell','Email':'ag_email','Area':'ag_area'};
+const GANOTE=['Address','Currently','Where','Experience','PPRA','Transport','Time','Social','Why','Reference 1','Reference 1 cell','Reference 1 relationship','Reference 2','Reference 2 cell','Reference 2 relationship','Documents'];
+function importAgentApplication(t){
+  const notes=[]; let n=0; pickAgent('');
+  t.split('\n').forEach(l=>{const m=l.match(/^[\s*_]*([^:\n]{2,40}?)\s*:\s*(.+?)\s*$/);if(!m)return;const k=m[1].replace(/[*_]/g,'').trim(),v=m[2].replace(/[*_]+$/,'').trim();
+    if(GAWA[k]){EL(GAWA[k]).value=v;n++}else if(GANOTE.includes(k))notes.push(k+': '+v)});
+  if(!n){flash('No details found in that message.');return}
+  const ex=agents().find(a=>String(a.name||'').trim().toLowerCase()===V('ag_name').trim().toLowerCase()); if(ex)AGCUR=ex.id;
+  EL('ag_status').value='Applicant'; EL('ag_note').value=notes.join('\n'); EL('ag_paste').value='';
+  saveAgent(); flash('Agent application saved for '+V('ag_name')+'. Check their PDF, call the reference, then tick the five checks.');
+}
 window.importAgentText=function(){
+  if(/RENTINPLK AGENT APPLICATION/i.test(V('ag_paste'))){importAgentApplication(V('ag_paste'));return}
   const t=V('ag_paste'); if(!/RENTINPLK AGENT AGREEMENT/i.test(t)){flash('Paste the agent\u2019s WhatsApp message that starts with RENTINPLK AGENT AGREEMENT.');return}
   const map={'Name':'ag_name','ID number':'ag_id','Cell':'ag_cell','Email':'ag_email','Area':'ag_area','Bank':'ag_bank','Account holder':'ag_acch','Account number':'ag_accno','Branch':'ag_branch'};
   let n=0;
