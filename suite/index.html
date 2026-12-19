@@ -824,6 +824,27 @@ e.g. Mokgolane Daisy Mamadidi, ID 9304040204080, 079 787 1076, Unit 8 Olive Ridg
 
   <!-- APPLICATION INPUTS -->
   <div class="grp" id="g-appl">
+    <div class="panel" id="fitpanel">
+      <h2>Fit Check</h2>
+      <div class="g2">
+        <div class="f"><label>Applicant is</label><select id="fit_type"><option value="">&mdash; choose &mdash;</option><option>Worker</option><option>Student with sponsor</option><option>Student with NSFAS</option><option>Self-employed</option></select></div>
+        <div class="f"><label>Monthly take-home (R) &mdash; sponsor&rsquo;s for sponsored students</label><input id="fit_income" inputmode="decimal"></div>
+        <div class="f"><label>Guarantor signs</label><select id="fit_guar"><option>NO</option><option>YES</option></select></div>
+        <div class="f"><label>Employer / institution</label><input id="fit_where"></div>
+      </div>
+      <div class="f" style="display:grid;gap:6px;margin:6px 0">
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fit_ck_id"> ID checked (name matches, not edited)</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fit_ck_kin"> Next of kin called and knows the applicant</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fit_ck_inc"> Proof of income / NSFAS allowance checked</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fit_accr"> Room is NSFAS-accredited</label>
+        <label style="display:flex;gap:8px;align-items:center;color:#a3361f"><input type="checkbox" id="fit_flag"> Red flag (edited docs, bad reference, pressure to skip payment)</label>
+      </div>
+      <div class="f"><label>Notes</label><input id="fit_note" placeholder="e.g. previous landlord says rent was late twice"></div>
+      <input type="hidden" id="fit_movein"><input type="hidden" id="fit_prev"><input type="hidden" id="fit_gname"><input type="hidden" id="fit_gcell">
+      <div id="fit_box" style="margin:8px 0"></div>
+      <div class="row"><button class="primary" onclick="fitCopy()">Copy WhatsApp reply to applicant</button></div>
+      <p class="hint">No credit check. Rent up to 33% of take-home income, or 40% with a guarantor. Self-employed: average deposits of 3&times; the rent.</p>
+    </div>
     <div class="panel">
       <h2>Applicant</h2>
       <div class="g2">
@@ -1078,7 +1099,7 @@ const MN=["January","February","March","April","May","June","July","August","Sep
 let CUR='deals';
 
 const FIELDS=["ref","addr","rent","qdate","adminSel","adminOther",
- "d_stage","d_idcheck","d_source","d_refname","d_refcell","d_refreward","d_refamt","p_depnow","p_depdue","d_viewing","d_movein","d_tpn","d_landlord","d_notes","d_prop","d_lastreply","d_finder","d_placer","d_mgmtby","d_log","s_evid","s_netv","s_note",
+ "d_stage","d_idcheck","d_source","d_refname","d_refcell","d_refreward","d_refamt","p_depnow","p_depdue","d_viewing","d_movein","d_tpn","d_landlord","d_notes","d_prop","d_lastreply","fit_type","fit_income","fit_guar","fit_where","fit_ck_id","fit_ck_kin","fit_ck_inc","fit_accr","fit_flag","fit_note","fit_movein","fit_prev","fit_gname","fit_gcell","d_finder","d_placer","d_mgmtby","d_log","s_evid","s_netv","s_note",
  "months","mult","vatrate","due","terms","q_pro","q_probasis","q_prodate",
  "a_first","a_last","a_id","a_cell","a_email","a_addr","a_gross","a_net","a_co","a_coreg","a_codir","a_cocell","a_coemail","a_coaddr","a_sub","a_city","a_code","a_type","a_rentamt","a_bed","a_bath","a_gar","a_pets","a_cc1","a_cc2",
  "m_owner","m_ownerreg","m_cell","m_tel","m_email","m_paddr","m_units","m_rooms","m_township","m_insp","m_rent","m_owner_rent","m_comm","m_vat","m_inspfee","m_mandfee","m_sale","m_recon","m_muni","m_municell","m_bc","m_levy","m_bank","m_acch","m_accno","m_acctype","m_branch",
@@ -3080,7 +3101,7 @@ function extractDocs(list,force){
 /* the old entry point: paste box + "extract everything" */
 function harvest(t){
   beginFill(false); FILL.doc='pasted text';
-  if(exFormData(t)||exFormText(t)){try{crossFill()}catch(e){}const F=endFill();harvest.last=F;return F.got.map(g=>g.label).concat(F.notes.length?['signed']:[])}
+  if(exFormData(t)||exApplyText(t)||exFormText(t)){try{crossFill()}catch(e){}const F=endFill();harvest.last=F;return F.got.map(g=>g.label).concat(F.notes.length?['signed']:[])}
   const ty=classify(t,'');
   try{(ty==='other'||ty==='bank'?exGeneric:EXTRACTORS[ty])(t,{name:''})}catch(e){console.error(e)}
   try{crossFill()}catch(e){}
@@ -3416,8 +3437,21 @@ function exFormData(t){
   t=String(t||''); if(!/RENTINPLK-FORM-DATA/.test(t))return false;
   const parts=[...t.matchAll(/EFD(\d+):\s*([A-Za-z0-9+\/=]+)/g)].sort((a,b)=>a[1]-b[1]).map(x=>x[2]);
   let o; try{o=JSON.parse(decodeURIComponent(escape(atob(parts.join('')))))}catch(e){return false}
+  if(o.__form==='apply'){apImport(o);if(o.rent&&!V('rent'))put('rent',o.rent,'rent');if(o.ref&&!V('ref'))put('ref',o.ref,'room');if(FILL)FILL.notes.push('Room application signed online'+(o.__signer?' by '+o.__signer:'')+(o.__signed?' on '+o.__signed:'')+'. Check the documents in the PDF, then tick the Fit Check boxes.');return true}
   Object.keys(o).forEach(k=>{if(!/^__/.test(k)&&EL(k))put(k,o[k],FORMLABEL[k]||k)});
   formSigned(o.__form,o.__signer,o.__signed);
+  return true;
+}
+const APWA={'Room':'ap_room','Rent':'rent','Move-in':'ap_movein','Name':'ap_name','ID':'ap_id','Cell':'ap_cell','Email':'ap_email','Home address':'ap_home','Applicant type':'ap_type',
+  'Employer or institution':'ap_where','Monthly income':'ap_income','Guarantor':'ap_hasg','Guarantor name':'ap_gname','Guarantor cell':'ap_gcell','Guarantor income':'ap_gincome',
+  'Next of kin':'ap_kin','Kin cell':'ap_kincell','Kin relationship':'ap_kinrel','Previous landlord':'ap_prev'};
+function exApplyText(t){
+  if(!/RENTINPLK ROOM APPLICATION/i.test(t)||/RENTINPLK-FORM-DATA/.test(t))return false;
+  const o={};
+  t.split('\n').forEach(l=>{const m=l.match(/^[\s*_]*([^:\n]{2,40}?)\s*:\s*(.+?)\s*$/);if(!m)return;const k=APWA[m[1].replace(/[*_]/g,'').trim()];if(k)o[k]=m[2].replace(/[*_]+$/,'').trim()});
+  if(o.rent&&!V('rent'))put('rent',o.rent,'rent'); delete o.rent;
+  if(!apImport(o))return false;
+  if(FILL)FILL.notes.push('Room application received on WhatsApp. Open the PDF they sent to check the documents.');
   return true;
 }
 function exFormText(t){
@@ -4846,16 +4880,18 @@ function ui3Init(){
 const APPLY_URL='https://www.rentinplk.co.za/';
 const SUITE_URL=/^https?:/.test(location.protocol)?location.href.split('#')[0]:'';
 function applyLink(){
-  const pr=propById(V('d_prop')), no=pr&&pr.web&&pr.web.no;
-  return APPLY_URL+(no?'#p-'+no:'');
+  const o={}; if(V('ref'))o.ref=V('ref'); if(N('rent'))o.rent=String(N('rent'));
+  const n=(V('a_first')+' '+V('a_last')).trim(); if(n)o.ap_name=n; if(V('a_cell'))o.ap_cell=V('a_cell');
+  const b64=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return formsBase()+'apply.html'+(Object.keys(o).length?'#d='+b64:'');
 }
 function applyMsg(){
   const pr=propById(V('d_prop'));
   const what=pr&&pr.web?pr.web.title.replace(/ to Rent in /,' in ').replace(/Apartment \/ Flat/,'flat'):(V('ref')||'the property');
-  return {id:'apply',who:'Tenant',title:'Send rental application (start here)',
+  return {id:'apply',who:'Tenant',title:'Send apply link (start here)',
     wa:'Hi '+FIRST()+', thank you for your enquiry on the '+what+' with RentinPLK.\n\n'+
-       'To book a viewing, please first sign up on our website (about 30 seconds) and browse the verified rooms:\n'+applyLink()+'\n\n'+
-       'Once you have signed up, reply here and I’ll arrange the viewing.'};
+       'To book a viewing, please first apply on your phone (about 5 minutes, *no credit check*):\n'+applyLink()+'\n\n'+
+       'Have your ID and proof of how you pay rent ready (payslips, bank statement, NSFAS or your sponsor’s details). When it is done, send the PDF here and I’ll arrange the viewing.'};
 }
 function linkListingFrom(t){
   if(propById(V('d_prop')))return '';
@@ -5140,6 +5176,70 @@ window.roomsFromDeal=function(){const d=roomsEdData().filter(r=>r.p||r.rent);
   d.push({p:(V('addr')||V('ref')).replace(/\n/g,', '),a:'',r:V('ref')||'Room '+(d.length+1),rent:V('rent')||'',dep:V('l_dep')||''});RED=d;roomsEdSave(true)};
 window.roomsClear=function(){RED=[{p:'',a:'',r:'Room 1',rent:'',dep:''}];roomsEdSave(true)};
 try{roomsEdDraw()}catch(e){}
+</script>
+<script>
+/* ---------------- FIT CHECK (suite, Application tab) ---------------- */
+{
+const n=x=>+String(x==null?'':x).replace(/[^\d.]/g,'')||0;
+window.fitResult=function(){
+  const rent=N('rent'), t=V('fit_type'), inc=n(V('fit_income')), g=V('fit_guar')==='YES';
+  const C=id=>!!(EL(id)&&EL(id).checked);
+  const miss=[];
+  if(!C('fit_ck_id'))miss.push('ID checked');
+  if(!C('fit_ck_kin'))miss.push('next of kin called');
+  if(!C('fit_ck_inc'))miss.push(t==='Student with NSFAS'?'NSFAS letter + allowance on statement':'proof of income checked');
+  if(!t)miss.push('applicant type');
+  if(!rent)miss.push('rent on the deal');
+  if(!inc&&t!=='Student with NSFAS')miss.push((t==='Student with sponsor'?'sponsor\u2019s':'monthly')+' take-home income');
+  if(C('fit_flag'))return{code:'flag',label:'Check with Mash',why:['A red flag is ticked: '+(V('fit_note')||'see notes')+'.']};
+  if(miss.length)return{code:'no',label:'Not yet',why:['Still needed: '+miss.join(', ')+'.']};
+  if(t==='Student with NSFAS'){
+    if(C('fit_accr'))return{code:'ok',label:'Approved',why:['NSFAS student in an accredited room \u2013 NSFAS pays the landlord directly.']};
+    return g?{code:'ok',label:'Approved',why:['NSFAS student with a guarantor for a non-accredited room.']}
+            :{code:'cond',label:'Approved with a condition',why:['Room is not NSFAS-accredited, so NSFAS will not pay it. Condition: a guarantor signs, or the allowance on the statement covers the rent.']};
+  }
+  const r=rent/inc, pct=Math.round(r*100);
+  if(r<=1/3)return{code:'ok',label:'Approved',why:['Rent is '+pct+'% of '+(t==='Student with sponsor'?'the sponsor\u2019s':'take-home')+' income (limit 33%).']};
+  if(r<=0.4)return g?{code:'ok',label:'Approved',why:['Rent is '+pct+'% of income, allowed up to 40% because a guarantor signs.']}
+                    :{code:'cond',label:'Approved with a condition',why:['Rent is '+pct+'% of income. Condition: a guarantor signs, or the full deposit is paid upfront.']};
+  return{code:'no',label:'Not yet',why:['Rent is '+pct+'% of income \u2013 too high (limit 33%, or 40% with a guarantor). Offer a cheaper room, or add a guarantor whose income covers it.']};
+};
+const COL={ok:'#3d6b2a',cond:'#a86a12',no:'#a3361f',flag:'#a3361f'};
+window.fitDraw=function(){
+  const b=EL('fit_box'); if(!b)return; const f=fitResult();
+  b.innerHTML='<div style="border-radius:12px;padding:12px 14px;background:'+COL[f.code]+'14;border:1px solid '+COL[f.code]+'55">'+
+    '<div style="font-weight:700;font-size:17px;color:'+COL[f.code]+'">'+esc(f.label)+'</div>'+
+    f.why.map(w=>'<div style="font-size:13.5px;margin-top:4px;color:#333">'+esc(w)+'</div>').join('')+'</div>';
+};
+window.fitMsg=function(){
+  const f=fitResult(), first=(V('a_first')||V('l_tenant')||'').split(' ')[0], rent=N('rent');
+  const dep=V('l_dep')?N('l_dep'):rent*(N('mult')||1), adm=adminTier(rent);
+  if(f.code==='ok')return 'Hi '+first+', good news \u2013 your RentinPLK application for '+(V('ref')||'the room')+' is approved! \u2705\n\n'+
+    'To secure the room, please pay the move-in total of *'+money(rent+dep+adm)+'* (rent '+money(rent)+' + deposit '+money(dep)+' + admin fee '+money(adm)+') into:\n'+BANKBLOCK()+'\n\n'+
+    'Then send the proof of payment here and I will send your room rental agreement to sign. Please never pay cash to anyone.';
+  if(f.code==='cond')return 'Hi '+first+', thank you for your application for '+(V('ref')||'the room')+'. We can approve it with one condition:\n\n'+f.why[0].replace(/^.*Condition: /,'')+'\n\nReply here and I will tell you what to send.';
+  return 'Hi '+first+', thank you for your application. Before we can approve it we still need: '+f.why[0].replace(/^Still needed: /,'').replace(/^Rent is/,'(rent is')+'\n\nSend it here when you can and we will finish your check within 24 hours.';
+};
+window.fitCopy=function(){const t=fitMsg();try{navigator.clipboard.writeText(t).then(()=>flash('Message copied \u2013 paste it to the applicant on WhatsApp.'),()=>fallbackCopy(t,()=>flash('Message copied.')))}catch(e){fallbackCopy(t,()=>flash('Message copied.'))}};
+document.addEventListener('input',e=>{if(e.target&&/^(fit_|rent$|l_dep$|mult$)/.test(e.target.id||''))fitDraw()},true);
+document.addEventListener('change',e=>{if(e.target&&/^fit_/.test(e.target.id||''))fitDraw()},true);
+try{fitDraw()}catch(e){}
+
+/* import a signed apply.html PDF or its WhatsApp message into the deal */
+window.AP2SUITE={ap_id:'a_id',ap_cell:'a_cell',ap_email:'a_email',ap_home:'a_addr',ap_kin:'l_kinname',ap_kincell:'l_kincontact',ap_kinrel:'l_kinrel',
+  ap_type:'fit_type',ap_income:'fit_income',ap_where:'fit_where',ap_movein:'fit_movein',ap_prev:'fit_prev',ap_gname:'fit_gname',ap_gcell:'fit_gcell'};
+window.apImport=function(o){
+  let k=0;
+  if(o.ap_name){const p=o.ap_name.trim().split(/\s+/);put('a_first',p.slice(0,-1).join(' ')||p[0],'first name');if(p.length>1)put('a_last',p[p.length-1],'surname');k++}
+  Object.keys(AP2SUITE).forEach(a=>{if(o[a]&&EL(AP2SUITE[a])){put(AP2SUITE[a],o[a],a.replace('ap_',''));k++}});
+  if(o.ap_type==='Student with sponsor'){if(o.ap_gincome)put('fit_income',o.ap_gincome,'sponsor income');put('fit_guar','YES','guarantor')}
+  else if(o.ap_hasg==='YES')put('fit_guar','YES','guarantor');
+  if(o.ap_room&&!V('ref'))put('ref',o.ap_room,'room');
+  try{fitDraw()}catch(e){}
+  return k;
+};
+}
+
 </script>
 </body>
 </html>
