@@ -565,6 +565,7 @@ button.primary:hover{background:#11182a!important}
       <button id="t-mand" onclick="tab('mand')">Mandate</button>
       <button id="t-lease" onclick="tab('lease')">Lease</button>
       <button id="t-agents" onclick="tab('agents')">Agents</button>
+      <button id="t-claims" onclick="tab('claims')">Claims</button>
       <button id="t-upload" onclick="tab('upload')">Viewer</button>
     </div>
     <button id="sidetog" class="sidetog" onclick="toggleSide()" title="Show or hide the side panel">Hide panel</button>
@@ -925,6 +926,24 @@ e.g. Mokgolane Daisy Mamadidi, ID 9304040204080, 079 787 1076, Unit 8 Olive Ridg
       <p class="hint">Their signed PDF comes with the message. Keep it with their ID copy.</p>
     </div>
   </div>
+  <div class="grp" id="g-claims">
+    <div class="panel">
+      <h2>Claim</h2>
+      <div class="f"><label>Open claim</label><select id="cl_pick" onchange="pickClaim(this.value)"></select></div>
+      <div class="g2">
+        <div class="f"><label>Status</label><select id="cl_status" onchange="claimField()"><option>Draft</option><option>Submitted</option><option>Approved</option><option>Paid</option></select></div>
+        <div class="f"><label>Claim date</label><input id="cl_date" oninput="claimField()"></div>
+        <div class="f"><label>Paid on</label><input id="cl_paidon" oninput="claimField()" placeholder="date"></div>
+        <div class="f"><label>Payment reference</label><input id="cl_payref" oninput="claimField()"></div>
+      </div>
+      <h2 style="margin-top:12px">Lines</h2>
+      <div id="cl_lines"></div>
+      <div class="row"><button onclick="claimAddLine()">+ Add line</button><button onclick="claimReset()">Reset from deal</button></div>
+      <div class="f"><label>Notes on the claim</label><textarea id="cl_notes" style="min-height:50px" oninput="claimField()"></textarea></div>
+      <div class="row"><button class="primary" onclick="window.print()">Print / save as PDF</button><button onclick="copyClaim()">Copy WhatsApp claim</button></div>
+      <p class="hint">A claim opens by itself when a deal with an agent on it reaches <b>9. Move-in</b>. Every line is editable; edited amounts are what the Friday payout uses.</p>
+    </div>
+  </div>
   <!-- MANDATE INPUTS -->
   <div class="grp" id="g-mand">
     <div class="panel">
@@ -1082,6 +1101,7 @@ e.g. Mokgolane Daisy Mamadidi, ID 9304040204080, 079 787 1076, Unit 8 Olive Ridg
   <div class="doc" id="d-mand"></div>
   <div class="doc" id="d-lease"></div>
   <div class="doc" id="d-agents"></div>
+  <div class="doc" id="d-claims"></div>
   <div class="doc noprint" id="d-upload"></div>
 </div>
 </div>
@@ -1118,7 +1138,7 @@ const ADMIN=()=>EL('adminSel').value==="__other"?V('adminOther'):EL('adminSel').
 const SCREENONLY={deals:1,upload:1};
 function tab(t){
   CUR=t;
-  ['deals','quote','appl','mand','lease','upload','agents'].forEach(k=>{
+  ['deals','quote','appl','mand','lease','upload','agents','claims'].forEach(k=>{
     const tb=EL('t-'+k); if(tb)tb.className=(k===t?'on':'');
     const g=EL('g-'+k);  if(g)g.className='grp'+(k===t?' on':'');
     const d=EL('d-'+k);  if(d)d.className='doc'+(k===t?' on':'')+(SCREENONLY[k]?' noprint':'');
@@ -1642,8 +1662,8 @@ function addBlock(kind){
   flash("Page added \u2014 click into it and type.");
 }
 
-const RENDERERS={deals:()=>renderDeals(),upload:()=>renderUpload(),quote:()=>renderQuote(),appl:()=>renderAppl(),mand:()=>renderMand(),lease:()=>renderLease(),agents:()=>renderAgents()};
-let STALE={deals:1,quote:1,appl:1,mand:1,lease:1,upload:1,agents:1};
+const RENDERERS={deals:()=>renderDeals(),upload:()=>renderUpload(),quote:()=>renderQuote(),appl:()=>renderAppl(),mand:()=>renderMand(),lease:()=>renderLease(),agents:()=>renderAgents(),claims:()=>renderClaims()};
+let STALE={deals:1,quote:1,appl:1,mand:1,lease:1,upload:1,agents:1,claims:1};
 function renderDoc(k){
   if(OV[k]){STALE[k]=0;return}          // hand-edited: never overwrite
   try{RENDERERS[k]()}catch(e){console.error('render '+k,e)}
@@ -1657,7 +1677,7 @@ function render(){
   if(EDIT)setEditable(true);
   updEditUI();
   const ref=V('ref')||"Document";
-  const T={deals:"DEALS",upload:"DOCUMENTS",quote:"QUOTE",appl:"RENTAL APPLICATION",mand:"MANDATE",lease:"ROOM RENTAL AGREEMENT",agents:"AGENTS"}[CUR]||"RENTINPLK";
+  const T={deals:"DEALS",upload:"DOCUMENTS",quote:"QUOTE",appl:"RENTAL APPLICATION",mand:"MANDATE",lease:"ROOM RENTAL AGREEMENT",agents:"AGENTS",claims:"CLAIM"}[CUR]||"RENTINPLK";
   document.title=ref.toUpperCase()+" - "+T;
   persist();
 }
@@ -3529,7 +3549,7 @@ function sideToggles(){
 }
 /* ---- back up / restore everything this browser holds for the suite ---- */
 function backupData(){
-  const o={}; try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^emm/.test(k))o[k]=localStorage.getItem(k)}}catch(e){}
+  const o={}; try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^rentinplk/.test(k))o[k]=localStorage.getItem(k)}}catch(e){}
   const n=(()=>{try{return JSON.parse(o.rentinplk_deals||'[]').length}catch(e){return 0}})();
   downloadBlob(new Blob([JSON.stringify({app:'rentinplk-suite',saved:new Date().toISOString(),data:o})],{type:'application/json'}),'RentinPLK suite backup '+isoD(new Date())+'.json');
   toast('Backup saved — '+n+' deal'+(n===1?'':'s')+' and all settings.');
@@ -3540,7 +3560,7 @@ function restoreData(f){
     const j=JSON.parse(t); if(!j||j.app!=='rentinplk-suite'||!j.data)throw new Error('x');
     let n=0;try{n=JSON.parse(j.data.rentinplk_deals||'[]').length}catch(e){}
     if(!confirm('Replace what this browser holds with the backup from '+String(j.saved||'').slice(0,10)+' ('+n+' deals)? Anything not in the backup is lost — back up first if unsure.'))return;
-    Object.keys(localStorage).filter(k=>/^emm/.test(k)).forEach(k=>localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k=>/^rentinplk/.test(k)).forEach(k=>localStorage.removeItem(k));
     Object.keys(j.data).forEach(k=>localStorage.setItem(k,j.data[k]));
     location.reload();
   }).catch(()=>toast('That file is not a suite backup.'));
@@ -4459,6 +4479,8 @@ async function syncFromSite(quiet){
       {headers:{apikey:SITE_KEY,Authorization:'Bearer '+SITE_KEY}});
     if(!res.ok)throw new Error('HTTP '+res.status);
     const rows=await res.json(); if(!Array.isArray(rows))throw new Error('bad reply');
+    window.SITE_ROWS=rows.map(r=>({p:Number(r.price_per_month||r.price)||0,a:r.location||'',av:r.is_available!==false}));
+    try{if(window.keepMarket)keepMarket(rows)}catch(e){}
     const seen=new Set(), listings=[];
     rows.forEach(r=>{
       const no=r.ref_code||String(r.id).slice(0,8); seen.add(String(no));
@@ -4473,7 +4495,7 @@ async function syncFromSite(quiet){
     const W={synced:new Date().toISOString(),live:true,listings};
     window.RENTINPLK_LISTINGS=W;
     const before=props().length, st=mergeListings(W); WEBSTAT=st;
-    fillPropSelect(); STALE.deals=1; if(CUR==='deals')renderDoc('deals');
+    fillPropSelect(); STALE.deals=1; if(CUR==='deals')renderDoc('deals'); if(CUR==='claims')renderDoc('claims');
     const added=props().length-before;
     if(added&&!quiet)flash(added+' newly approved room'+(added===1?'':'s')+' added from rentinplk.co.za.');
   }catch(e){ if(!quiet)flash('Could not reach rentinplk.co.za ('+e.message+'). Showing the last sync.'); }
@@ -5099,7 +5121,7 @@ window.importAgentText=function(){
   saveAgent();
 };
 /* every commission line from saved deals */
-function agentLines(){
+function agentLines(raw){
   const out=[], paid=agentPaid(), byMonth={};
   hist().forEach(d=>{
     const data=d.data||{}, idx=STAGES.indexOf(d.stage||STAGES[0]);
@@ -5115,7 +5137,8 @@ function agentLines(){
   });
   Object.values(byMonth).forEach(b=>{if(b.n>=ACOM.topN){const key='top|'+b.month+'|'+nm(b.who);
     out.push({agent:b.who,deal:'',ref:'Top agent '+b.month,tenant:b.n+' placements',role:'Top agent bonus',amt:ACOM.topBonus,key,paid:agentPaid()[key]||'',month:b.month})}});
-  return out;
+  if(raw||typeof window.claimApply!=='function')return out;
+  return window.claimApply(out);
 }
 window.agentLines=agentLines;
 function payoutText(name,lines){
@@ -5239,7 +5262,218 @@ window.apImport=function(o){
   return k;
 };
 }
+</script>
 
+<script>
+/* ================= CLAIMS + EARNINGS ================= */
+{
+const CLK='rentinplk_claims', EARNK='rentinplk_earn', MKTK='rentinplk_market', PAIDK='rentinplk_agentpaid';
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'')||d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const nm=s=>String(s||'').trim().toLowerCase();
+const R2=x=>Math.round((+x||0)*100)/100;
+const num=v=>parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,''))||0;
+const claimsStore=()=>ld(CLK,{});
+const keyOf=(deal,agent)=>(deal||'')+'|'+nm(agent);
+let CLCUR='';
+
+/* every agent's lines grouped into one claim per deal (top-agent bonus is its own claim) */
+function claimGroups(){
+  const raw=agentLines(true), g={};
+  raw.forEach(l=>{const k=l.deal?keyOf(l.deal,l.agent):l.key;
+    (g[k]=g[k]||{key:k,deal:l.deal,agent:l.agent,ref:l.ref,tenant:l.tenant,month:l.month,base:[]}).base.push(l)});
+  const st=claimsStore();
+  return Object.values(g).map(c=>{
+    const o=st[c.key]||{}, lines=o.edited?o.lines:c.base.map(l=>({d:l.role,amt:l.amt}));
+    const paidAll=(o.edited?lines.map((_,i)=>c.key+'|'+i):c.base.map(l=>l.key)).every(k=>ld(PAIDK,{})[k]);
+    return Object.assign(c,{lines,edited:!!o.edited,status:paidAll&&lines.length?'Paid':(o.status||'Draft'),
+      date:o.date||'',paidOn:o.paidOn||'',payref:o.payref||'',notes:o.notes||'',
+      total:R2(lines.reduce((s,l)=>s+num(l.amt),0))});
+  }).sort((a,b)=>String(b.month).localeCompare(String(a.month))||b.total-a.total);
+}
+/* Friday payouts use the claim's lines once a claim has been edited */
+window.claimApply=function(out){
+  const st=claimsStore(), paid=ld(PAIDK,{});
+  const res=out.filter(l=>{const k=l.deal?keyOf(l.deal,l.agent):l.key;return !(st[k]&&st[k].edited)});
+  Object.keys(st).forEach(k=>{const o=st[k]; if(!o.edited)return;
+    const base=out.find(l=>(l.deal?keyOf(l.deal,l.agent):l.key)===k); if(!base)return;
+    o.lines.forEach((ln,i)=>{const key=k+'|'+i;
+      if(num(ln.amt))res.push(Object.assign({},base,{role:ln.d||'Claim line',amt:R2(num(ln.amt)),key,paid:paid[key]||''}))});
+  });
+  return res;
+};
+const curClaim=()=>claimGroups().find(c=>c.key===CLCUR)||null;
+function saveClaim(c,patch){const st=claimsStore();st[c.key]=Object.assign({lines:c.lines,edited:c.edited,status:c.status,date:c.date,paidOn:c.paidOn,payref:c.payref,notes:c.notes},st[c.key]||{},patch);sv(CLK,st)}
+function fillClaimPick(){
+  const s=EL('cl_pick'); if(!s)return; const G=claimGroups();
+  if(!G.find(c=>c.key===CLCUR))CLCUR=G.length?G[0].key:'';
+  s.innerHTML=G.length?G.map(c=>'<option value="'+esc(c.key)+'">'+esc((c.ref||'Deal')+' \u00b7 '+c.agent+' \u00b7 '+money(c.total)+' \u00b7 '+c.status)+'</option>').join('')
+    :'<option value="">No claims yet</option>';
+  s.value=CLCUR;
+}
+function fillClaimSide(){
+  const c=curClaim(); const set=(id,v)=>{const e=EL(id);if(e&&document.activeElement!==e)e.value=v||''};
+  set('cl_status',c?c.status:'Draft');set('cl_date',c?(c.date||fmtDate(new Date())):'');set('cl_paidon',c&&c.paidOn);set('cl_payref',c&&c.payref);set('cl_notes',c&&c.notes);
+  const box=EL('cl_lines'); if(!box)return;
+  if(box.contains(document.activeElement))return;
+  box.innerHTML=c?'<table style="width:100%;border-collapse:collapse">'+c.lines.map((l,i)=>
+    '<tr><td style="width:62%"><input value="'+esc(l.d)+'" oninput="claimLine('+i+',\'d\',this.value)"></td>'+
+    '<td style="padding-left:4px"><input type="number" step="0.01" value="'+esc(l.amt)+'" oninput="claimLine('+i+',\'amt\',this.value)"></td>'+
+    '<td style="width:9%"><button class="del" onclick="claimDelLine('+i+')" title="Remove">x</button></td></tr>').join('')+'</table>'
+    :'<p class="hint">Name an agent on a deal (This deal \u2192 Agents) and move it to 9. Move-in.</p>';
+}
+const redraw=()=>{STALE.claims=1;if(CUR==='claims')renderDoc('claims');STALE.agents=1};
+window.pickClaim=v=>{CLCUR=v;fillClaimSide();redraw()};
+window.claimField=function(){
+  const c=curClaim(); if(!c)return;
+  const patch={status:V('cl_status'),date:V('cl_date'),paidOn:V('cl_paidon'),payref:V('cl_payref'),notes:EL('cl_notes').value};
+  saveClaim(c,patch);
+  if(patch.status==='Paid'){ // paying the claim settles the matching Friday payout lines
+    const p=ld(PAIDK,{}), d=patch.paidOn||fmtDate(new Date());
+    (c.edited?c.lines.map((_,i)=>c.key+'|'+i):c.base.map(l=>l.key)).forEach(k=>{if(!p[k])p[k]=d}); sv(PAIDK,p);
+  }
+  fillClaimPick();redraw();
+};
+function editLines(fn){const c=curClaim(); if(!c)return; const L=c.lines.map(l=>({...l})); fn(L); saveClaim(c,{lines:L,edited:true}); fillClaimPick(); redraw()}
+window.claimLine=(i,k,v)=>editLines(L=>{if(L[i])L[i][k]=k==='amt'?v:v});
+window.claimDelLine=i=>{editLines(L=>L.splice(i,1));fillClaimSide()};
+window.claimAddLine=()=>{editLines(L=>L.push({d:'Other (describe)',amt:0}));fillClaimSide()};
+window.claimReset=function(){const c=curClaim(); if(!c)return; if(!confirm('Put the lines back to what the deal works out?'))return;
+  const st=claimsStore(); if(st[c.key]){st[c.key].edited=false;delete st[c.key].lines;sv(CLK,st)} fillClaimPick();fillClaimSide();redraw()};
+function claimNo(c){const d=hist().find(x=>x.id===c.deal);const r=String((d&&d.ref)||c.ref||'CL').replace(/[^A-Za-z0-9]+/g,'').slice(-8).toUpperCase();
+  return 'CL-'+r+'-'+String(c.agent).split(/\s+/).map(w=>w[0]||'').join('').toUpperCase()}
+window.copyClaim=function(){
+  const c=curClaim(); if(!c){flash('No claim open.');return}
+  const t='*RentinPLK commission claim '+claimNo(c)+'*\n'+(c.ref||'')+(c.tenant?' \u00b7 tenant '+c.tenant:'')+'\n\n'+
+    c.lines.map(l=>'\u2022 '+l.d+': '+money(num(l.amt))).join('\n')+'\n\n*Total claimed: '+money(c.total)+'*\nAgent: '+c.agent;
+  try{navigator.clipboard.writeText(t).then(()=>flash('Claim copied \u2014 paste it into WhatsApp.'),()=>flash('Could not copy.'))}catch(e){flash('Could not copy.')}
+};
+
+/* what the deal earns RentinPLK, before and after agents */
+function dealMoney(d){
+  const data=d.data||{}, rent=+d.rent||num(data.rent);
+  const adm=adminTier(rent), llPct=num(data.m_comm)||10, ll=R2(rent*llPct/100), mg=/manage/i.test(data.m_insp||'')?R2(rent*(num(data.m_sale)||10)/100):0;
+  return{rent,adm,ll,llPct,mg,gross:R2(adm+ll+mg)};
+}
+
+/* ---------- the claim document ---------- */
+function claimDoc(c){
+  const d=hist().find(x=>x.id===c.deal)||{data:{}}, data=d.data||{}, a=(typeof agents==='function'?agents():[]).find(x=>nm(x.name)===nm(c.agent))||{};
+  const row=(k,v)=>'<tr><td class="k">'+k+'</td><td>'+v+'</td></tr>', m=dealMoney(d);
+  const tenant=c.tenant||data.l_tenant||((data.a_first||'')+' '+(data.a_last||'')).trim();
+  return '<div class="sheet"><div style="height:10mm"></div>'+
+   '<h3 class="dt">AGENT COMMISSION CLAIM</h3>'+
+   '<p class="cl">Claim <b>'+esc(claimNo(c))+'</b> &nbsp;&middot;&nbsp; dated '+or(c.date||fmtDate(new Date()))+' &nbsp;&middot;&nbsp; status <b>'+esc(c.status)+'</b><br>'+
+   'Claimed from <b>'+CO.name+'</b> (Reg. '+CO.reg+') under the RentinPLK Agent Agreement.</p>'+
+   '<h4 class="s">1. THE AGENT</h4><table class="ftab">'+row('Full name',or(c.agent))+row('ID number',or(a.idno))+row('Cell / WhatsApp',or(a.cell))+
+   row('Bank for payout',or([a.bank,a.acch,a.accno?'acc '+a.accno:'',a.branch?'branch '+a.branch:''].filter(Boolean).join(' \u00b7 ')))+'</table>'+
+   (c.deal?'<h4 class="s">2. THE DEAL</h4><table class="ftab">'+row('Property',or(d.ref||c.ref))+row('Address',or(String(data.addr||'').replace(/\n/g,', ')))+
+   row('Tenant',or(tenant))+row('Monthly rent',m.rent?money(m.rent):'&nbsp;')+row('Move-in',or(data.d_movein||data.l_start))+row('Stage',or(d.stage))+
+   row('Fees behind this claim','Admin fee '+money(m.adm)+' (tenant) &middot; placement fee '+money(m.ll)+' ('+m.llPct+'% of the first month, landlord)'+(m.mg?' &middot; management '+money(m.mg)+'/month':''))+'</table>'
+   :'<h4 class="s">2. THE BONUS</h4><table class="ftab">'+row('For',or(c.ref))+row('Placements',or(c.tenant))+'</table>')+
+   '<h4 class="s">3. AMOUNT CLAIMED</h4><table class="ftab">'+c.lines.map(l=>'<tr><td>'+esc(l.d)+'</td><td style="text-align:right;width:35mm">'+money(num(l.amt))+'</td></tr>').join('')+
+   '<tr><td><b>TOTAL CLAIMED</b></td><td style="text-align:right"><b>'+money(c.total)+'</b></td></tr></table>'+
+   (c.notes?'<p class="cl" style="font-size:9pt"><b>Notes:</b> '+esc(c.notes)+'</p>':'')+
+   '<h4 class="s">4. AGENT DECLARATION</h4>'+
+   '<p class="cl i">4.1 The tenant has paid in full into RentinPLK&rsquo;s account and has moved in (Agent Agreement 3.1).</p>'+
+   '<p class="cl i">4.2 I took no cash from the tenant or the landlord on this deal (Agent Agreement 4.1).</p>'+
+   '<p class="cl i">4.3 The details above are true. If money on this deal is refunded, RentinPLK may take the commission off my next payout (3.3).</p>'+
+   '<div class="sig" style="margin-top:8mm">AGENT SIGNATURE <span class="ln" style="width:62mm"></span> &nbsp; Date <span class="ln" style="width:34mm"></span><br><br>'+
+   'APPROVED FOR RENTINPLK <span class="ln" style="width:52mm"></span> &nbsp; Name <span class="ln" style="width:38mm"></span><br><br>'+
+   'PAID ON '+(c.paidOn?'<b>'+esc(c.paidOn)+'</b>':'<span class="ln" style="width:34mm"></span>')+' &nbsp; EFT REFERENCE '+(c.payref?'<b>'+esc(c.payref)+'</b>':'<span class="ln" style="width:48mm"></span>')+'</div>'+
+   pfoot(1,1,0)+'</div>';
+}
+
+/* ---------- earnings: the board, your pace, the Polokwane room market ---------- */
+const EDEF={ll:10,stock:0,stay:12,share:10,goal:10000,agents:true};
+const E=()=>Object.assign({},EDEF,ld(EARNK,{}));
+window.earnSet=(k,v)=>{const o=E();o[k]=(k==='agents')?!!v:num(v);sv(EARNK,o);earnOut()};
+window.earnStock=v=>{const o=E();o.stock=v;sv(EARNK,o);const e=EL('ea_stock');if(e)e.value=v;earnOut()};
+function marketRows(){const r=window.SITE_ROWS; if(Array.isArray(r)&&r.length)return r; return ld(MKTK,[])}
+const perLet=(rent,o)=>adminTier(rent)+rent*o.ll/100;
+const keep=(v,rent,o)=>o.agents?v-(adminTier(rent)*ACOM.placer+rent*o.ll/100*ACOM.finder):v;
+function earnOut(){
+  const box=EL('earn-out'); if(!box)return; const o=E();
+  const live=props().filter(p=>!p.offmarket&&(!p.web||p.web.onSite!==false)&&(p.rent||(p.web&&p.web.price)));
+  const rents=live.map(p=>+p.rent||+p.web.price||0);
+  const boardGross=R2(rents.reduce((s,r)=>s+perLet(r,o),0)), boardKeep=R2(rents.reduce((s,r)=>s+keep(perLet(r,o),r,o),0));
+  const top=live.map(p=>{const r=+p.rent||+p.web.price||0;return{p,r,v:perLet(r,o)}}).sort((a,b)=>b.v-a.v).slice(0,3);
+  // your pace: placements that reached move-in over the last 90 days
+  const since=Date.now()-90*86400000, done=hist().filter(d=>{const i=STAGES.indexOf(d.stage||'');return i>=8&&i<=9&&Date.parse(d.updated||'')>=since});
+  const pace=R2(done.length/3), month=new Date().toISOString().slice(0,7);
+  const thisMonth=R2(hist().filter(d=>{const i=STAGES.indexOf(d.stage||'');return i>=8&&i<=9&&String(d.updated||'').slice(0,7)===month})
+    .reduce((s,d)=>{const m=dealMoney(d);return s+(o.agents?keep(m.adm+m.ll,m.rent,o):m.adm+m.ll)},0));
+  // the market: every approved room on rentinplk.co.za is the sample
+  const M=marketRows().filter(r=>num(r.p)>0), mRents=M.map(r=>num(r.p));
+  const avgRent=mRents.length?mRents.reduce((s,x)=>s+x,0)/mRents.length:0;
+  const avgVal=mRents.length?mRents.reduce((s,x)=>s+(o.agents?keep(perLet(x,o),x,o):perLet(x,o)),0)/mRents.length:0;
+  const stock=num(o.stock)||M.length, letsMkt=stock/Math.max(1,o.stay), yours=letsMkt*o.share/100, monthly=yours*avgVal;
+  const need=avgVal?Math.ceil(o.goal/avgVal):0, prog=o.goal?Math.min(100,Math.round(thisMonth/o.goal*100)):0;
+  const areas={}; M.forEach(r=>{const a=String(r.a||'Other').trim()||'Other';(areas[a]=areas[a]||[]).push(num(r.p))});
+  const aRows=Object.entries(areas).map(([a,L])=>({a,n:L.length,avg:L.reduce((s,x)=>s+x,0)/L.length})).sort((x,y)=>y.n-x.n).slice(0,8);
+  const mx=Math.max(1,...aRows.map(x=>x.avg));
+  const R0=n=>'R'+Math.round(n).toLocaleString('en-ZA').replace(/,/g,' ');
+  const stat=(big,small)=>'<div class="estat"><b>'+big+'</b><span>'+small+'</span></div>';
+  box.innerHTML=
+   '<div class="ecard"><div class="ehead">\ud83c\udfe0 This board, if every room is let</div>'+
+     '<div class="egrid">'+stat(R0(o.agents?boardKeep:boardGross),'RentinPLK keeps'+(o.agents?' after agents':''))+stat(R0(boardGross),'total fees on '+live.length+' rooms')+
+     stat(R0(boardGross-boardKeep),o.agents?'paid to agents':'no agents counted')+'</div>'+
+     (top.length?'<div class="esub">Biggest earners: '+top.map(t=>'<b>'+esc(t.p.ref)+'</b> '+R0(t.v)).join(' &middot; ')+'</div>':'')+'</div>'+
+   '<div class="ecard"><div class="ehead">\ud83c\udfaf This month</div>'+
+     '<div class="egrid">'+stat(R0(thisMonth),'earned so far ('+month+')')+stat(R0(o.goal),'your goal')+stat(need?need+' lets':'&ndash;','needed at the market average')+'</div>'+
+     '<div class="ebar"><i style="width:'+prog+'%"></i></div><div class="esub">'+prog+'% of the goal'+
+     (pace?' &middot; your pace: '+pace+' move-ins a month (last 90 days) &asymp; <b>'+R0(pace*avgVal)+'</b>/month':' &middot; no move-ins logged in the last 90 days yet')+'</div></div>'+
+   '<div class="ecard"><div class="ehead">\ud83d\udcc8 The Polokwane room market</div>'+
+     '<div class="egrid">'+stat(M.length,'approved rooms on rentinplk.co.za')+stat(R0(avgRent),'average rent')+stat(R0(avgVal),'RentinPLK earns per let')+'</div>'+
+     '<div class="esub">If Polokwane has <b>'+Math.round(stock).toLocaleString('en-ZA')+'</b> rooms and tenants stay <b>'+o.stay+'</b> months, about <b>'+Math.round(letsMkt)+'</b> rooms change hands every month. '+
+     'Win <b>'+o.share+'%</b> of them = <b>'+(Math.round(yours*10)/10)+'</b> lets &rarr; <b style="color:#697A40">'+R0(monthly)+'/month</b>, '+R0(monthly*12)+' a year.</div>'+
+     '<div class="eareas">'+aRows.map(x=>'<div class="earow"><span>'+esc(x.a)+' <em>'+x.n+'</em></span><i style="width:'+Math.round(x.avg/mx*100)+'%"></i><b>'+R0(x.avg)+'</b></div>').join('')+'</div>'+
+     '<div class="esub" style="font-size:12px">Estimates for planning, not promises. Rents come from the rooms approved on rentinplk.co.za; the room count, stay and share are your own guesses.</div></div>';
+}
+function earnPanel(){
+  const o=E(), M=marketRows().length;
+  const inp=(k,label,attrs)=>'<label class="ein"><span>'+label+'</span><input id="ea_'+k+'" type="number" '+(attrs||'')+' value="'+esc(o[k]||'')+'" oninput="earnSet(\''+k+'\',this.value)"></label>';
+  return '<div class="noprint earn"><h2 style="margin:4px 0 2px;color:#1B2338;font-size:24px">What\u2019s on the table</h2>'+
+    '<p style="color:#666;margin:0 0 10px;font-size:14px">Admin fee (R250 / R500 / R750 by rent) + the landlord\u2019s placement fee on every room let. Play with the numbers.</p>'+
+    '<div class="einputs">'+inp('ll','Landlord fee %','step="0.5" min="0"')+
+     '<label class="ein"><span>Rooms in Polokwane (your guess)</span><input id="ea_stock" type="number" min="0" placeholder="'+M+'" value="'+esc(o.stock||'')+'" oninput="earnSet(\'stock\',this.value)">'+
+     '<span class="echips">'+[[M,'our site'],[500],[2000],[5000]].map(([n,t])=>'<button onclick="earnStock('+n+')">'+(t||n.toLocaleString('en-ZA'))+'</button>').join('')+'</span></label>'+
+     inp('stay','Months a tenant stays','min="1"')+
+     '<label class="ein"><span>Your share of lets: <b id="ea_sharev">'+o.share+'%</b></span><input type="range" min="1" max="100" value="'+o.share+'" oninput="EL(\'ea_sharev\').textContent=this.value+\'%\';earnSet(\'share\',this.value)"></label>'+
+     inp('goal','Monthly goal (R)','step="500" min="0"')+
+     '<label class="ein ck"><input type="checkbox" '+(o.agents?'checked':'')+' onchange="earnSet(\'agents\',this.checked)"><span>Agents find and place (pay their 50%)</span></label>'+
+    '</div><div id="earn-out"></div></div>';
+}
+window.renderClaims=function(){
+  fillClaimPick(); fillClaimSide();
+  const G=claimGroups(), c=curClaim();
+  const open=G.filter(x=>x.status!=='Paid'), owed=R2(open.reduce((s,x)=>s+x.total,0));
+  const chip=s=>'<span class="clchip cl-'+s.toLowerCase()+'">'+s+'</span>';
+  const list=G.length?'<table class="cltab"><tr><th>Claim</th><th>Agent</th><th>Deal</th><th style="text-align:right">Amount</th><th>Status</th></tr>'+
+    G.map(x=>'<tr class="'+(x.key===CLCUR?'on':'')+'" onclick="pickClaim(\''+esc(x.key).replace(/'/g,"\\'")+'\')"><td>'+esc(claimNo(x))+(x.edited?' <em>edited</em>':'')+'</td><td>'+esc(x.agent)+'</td><td>'+esc(x.ref||'')+(x.tenant?' <span style="color:#888">\u00b7 '+esc(x.tenant)+'</span>':'')+'</td><td style="text-align:right">'+money(x.total)+'</td><td>'+chip(x.status)+'</td></tr>').join('')+'</table>'
+    :'<div class="ecard" style="color:#666">No claims yet. A claim opens by itself when a deal with an agent named under <b>This deal \u2192 Agents</b> reaches <b>9. Move-in</b>.</div>';
+  EL('d-claims').innerHTML=earnPanel()+
+    '<div class="noprint" style="max-width:820px;margin:22px auto 14px"><h2 style="margin:0 0 2px;color:#1B2338;font-size:22px">Claims'+(owed?' &middot; '+money(owed)+' open':'')+'</h2>'+
+    '<p style="color:#666;margin:0 0 10px;font-size:14px">One claim per agent per deal, filled in from the deal at move-in. Click one to open it; edit the lines in the side panel.</p>'+list+'</div>'+
+    (c?claimDoc(c):'');
+  earnOut();
+};
+/* keep a copy of the market sample so the numbers show before the next sync */
+window.keepMarket=function(rows){try{sv(MKTK,rows.map(r=>({p:num(r.price_per_month||r.price),a:r.location||'',av:r.is_available!==false})))}catch(e){}};
+document.head.insertAdjacentHTML('beforeend','<style>'+
+ '.earn{max-width:820px;margin:0 auto;font-family:inherit}.einputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}'+
+ '.ein{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#555}.ein input[type=number]{padding:7px 9px;border:1px solid #ddd8cc;border-radius:8px;font:inherit;font-size:14px}'+
+ '.ein.ck{flex-direction:row;align-items:center;gap:8px}.echips{display:flex;gap:4px;flex-wrap:wrap}.echips button{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid #ddd8cc;background:#fff;cursor:pointer}'+
+ '.ecard{background:#fff;border:1px solid #e3e0d6;border-radius:12px;padding:14px 16px;margin:0 0 12px}.ehead{font-weight:600;color:#1B2338;margin-bottom:8px}'+
+ '.egrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.estat b{display:block;font-size:22px;color:#1B2338}.estat span{font-size:12px;color:#777}'+
+ '.esub{font-size:13px;color:#555;margin-top:8px;line-height:1.5}.ebar{height:10px;background:#f0ede4;border-radius:99px;overflow:hidden;margin-top:10px}.ebar i{display:block;height:100%;background:linear-gradient(90deg,#697A40,#9bb35c)}'+
+ '.eareas{margin-top:10px;display:grid;gap:5px}.earow{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:8px;font-size:13px}.earow em{color:#999;font-style:normal;font-size:11px}'+
+ '.earow i{display:block;height:8px;border-radius:99px;background:#1B2338;opacity:.75}.earow b{text-align:right}'+
+ '.cltab{width:100%;font-size:13px;border-collapse:collapse;background:#fff;border:1px solid #e3e0d6;border-radius:12px;overflow:hidden}.cltab th{background:#f5f3ee;text-align:left;padding:8px}'+
+ '.cltab td{padding:8px;border-top:1px solid #eee}.cltab tr{cursor:pointer}.cltab tr.on td{background:#f7f9f1}.cltab em{color:#b4541c;font-style:normal;font-size:11px}'+
+ '.clchip{font-size:11px;padding:2px 8px;border-radius:99px;background:#f0ede4;color:#555}.cl-submitted{background:#fdf0d5;color:#8a5a08}.cl-approved{background:#e6eefb;color:#185fa5}.cl-paid{background:#eef7f1;color:#697A40}'+
+ '@media(max-width:640px){.egrid{grid-template-columns:1fr 1fr}.earow{grid-template-columns:110px 1fr 60px}}</style>');
+}
 </script>
 </body>
 </html>
